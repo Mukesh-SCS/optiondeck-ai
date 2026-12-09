@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/market-data",
+    "crates/indicators",
+    "crates/ai-providers",
+    "crates/server",
+]
+default-members = ["crates/server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["OptionDesk AI"]
+
+[workspace.dependencies]
+optiondesk-core = { path = "crates/core" }
+optiondesk-market-data = { path = "crates/market-data" }
+optiondesk-indicators = { path = "crates/indicators" }
+optiondesk-ai-providers = { path = "crates/ai-providers" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+axum = { version = "0.8", features = ["ws"] }
+tower-http = { version = "0.6", features = ["cors", "fs", "trace"] }
+futures-util = "0.3"
+async-trait = "0.1"
+uuid = { version = "1", features = ["v4", "serde"] }
+toml = "0.8"
+rust_decimal = { version = "1", features = ["serde"] }
+parking_lot = "0.12"

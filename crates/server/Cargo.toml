@@ -1,0 +1,31 @@
+[package]
+name = "optiondesk-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "optiondesk-ai"
+path = "src/main.rs"
+
+[dependencies]
+optiondesk-core = { workspace = true }
+optiondesk-market-data = { workspace = true }
+optiondesk-indicators = { workspace = true }
+optiondesk-ai-providers = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+axum = { workspace = true }
+tower-http = { workspace = true }
+futures-util = { workspace = true }
+async-trait = { workspace = true }
+uuid = { workspace = true }
+toml = { workspace = true }
+parking_lot = { workspace = true }

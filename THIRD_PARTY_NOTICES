@@ -1,0 +1,28 @@
+THIRD-PARTY SOFTWARE NOTICES
+
+================================================================================
+day-trader-skill / trader-skill
+https://github.com/Jakeschincariol/day-trader-skill
+https://github.com/Jakeschincariol/trader-skill
+License: MIT
+Copyright (c) 2026 Jake Schincariol
+
+Yahoo Finance chart polling patterns and day-trading research workflow concepts
+were studied and reimplemented in Rust for OptionDesk AI.
+================================================================================
+TradingAgents
+https://github.com/TauricResearch/TradingAgents
+License: Apache License 2.0
+Copyright Tauric Research
+
+Multi-agent analysis role concepts informed the OptionDesk AI agent interfaces.
+================================================================================
+TradingView Lightweight Charts
+https://github.com/tradingview/lightweight-charts
+License: Apache License 2.0
+
+Used in the OptionDesk web terminal for candlestick visualization.
+================================================================================
+Yahoo Finance public chart endpoints are unofficial, may be delayed, and are
+subject to Yahoo's terms. OptionDesk does not claim LIVE entitlement for this feed.
+================================================================================
