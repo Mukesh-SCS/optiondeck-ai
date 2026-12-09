@@ -49,10 +49,7 @@ impl MarketCache {
 
     pub fn put_series(&self, series: CandleSeries) {
         let mut guard = self.inner.write();
-        let key = (
-            series.symbol.to_ascii_uppercase(),
-            series.timeframe.clone(),
-        );
+        let key = (series.symbol.to_ascii_uppercase(), series.timeframe.clone());
         if let Some(entry) = guard.get_mut(&key) {
             entry.snapshot.candles = series;
             entry.stored_at = Utc::now();

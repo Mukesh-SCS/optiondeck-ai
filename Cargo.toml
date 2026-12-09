@@ -5,6 +5,7 @@ members = [
     "crates/market-data",
     "crates/indicators",
     "crates/ai-providers",
+    "crates/skill-engine",
     "crates/server",
 ]
 default-members = ["crates/server"]
@@ -13,13 +14,13 @@ default-members = ["crates/server"]
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-authors = ["OptionDesk AI"]
 
 [workspace.dependencies]
 optiondesk-core = { path = "crates/core" }
 optiondesk-market-data = { path = "crates/market-data" }
 optiondesk-indicators = { path = "crates/indicators" }
 optiondesk-ai-providers = { path = "crates/ai-providers" }
+optiondesk-skill-engine = { path = "crates/skill-engine" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -38,3 +39,6 @@ uuid = { version = "1", features = ["v4", "serde"] }
 toml = "0.8"
 rust_decimal = { version = "1", features = ["serde"] }
 parking_lot = "0.12"
+rusqlite = { version = "0.32", features = ["bundled"] }
+sha2 = "0.10"
+hex = "0.4"

@@ -1,7 +1,5 @@
 use chrono::{DateTime, Utc};
-use optiondesk_core::{
-    CandleSeries, DataProvenance, MarketStatus, UnderlyingQuote,
-};
+use optiondesk_core::{CandleSeries, DataProvenance, MarketStatus, UnderlyingQuote};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

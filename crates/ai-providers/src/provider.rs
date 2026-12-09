@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 
-use crate::types::{AiConnectionStatus, AgentAnalysis, MarketContextPayload, ModelInfo};
+use crate::types::{AgentAnalysis, AiConnectionStatus, MarketContextPayload, ModelInfo};
 use crate::Result;
 
 #[async_trait]

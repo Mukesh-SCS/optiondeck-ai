@@ -6,6 +6,10 @@ use optiondesk_indicators::IndicatorSnapshot;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::opening_range::{
+    evaluate_opening_range, OpeningRangeConfig, OrbDirection, OrbLifecycle,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Regime {
@@ -38,6 +42,7 @@ pub struct StrategyResult {
     pub signal_expires_at: Option<DateTime<Utc>>,
     pub data_quality: DataState,
     pub note: String,
+    pub lifecycle: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,22 +77,52 @@ pub fn classify_regime(ind: &IndicatorSnapshot, candles: &[Candle]) -> Regime {
     }
 }
 
+fn clock_from_candles(candles: &[Candle]) -> DateTime<Utc> {
+    candles
+        .last()
+        .and_then(|c| DateTime::from_timestamp(c.time, 0))
+        .unwrap_or_else(Utc::now)
+}
+
+fn stable_id(strategy: &str, direction: Direction, trigger: DateTime<Utc>, symbol: &str) -> String {
+    // Deterministic-ish ID from components (still UUID namespace style via hash bytes)
+    let raw = format!("{symbol}|{strategy}|{direction:?}|{}", trigger.timestamp());
+    let mut bytes = [0u8; 16];
+    for (i, b) in raw.as_bytes().iter().enumerate() {
+        bytes[i % 16] ^= *b;
+    }
+    Uuid::from_bytes(bytes).to_string()
+}
+
 pub fn evaluate_strategies(
     candles: &[Candle],
     ind: &IndicatorSnapshot,
     data_quality: DataState,
 ) -> Vec<StrategyResult> {
-    if matches!(
+    evaluate_strategies_with_config(
+        candles,
+        ind,
         data_quality,
-        DataState::Unavailable | DataState::Simulated
-    ) {
+        &OpeningRangeConfig::default(),
+        "SPY",
+    )
+}
+
+pub fn evaluate_strategies_with_config(
+    candles: &[Candle],
+    ind: &IndicatorSnapshot,
+    data_quality: DataState,
+    orb_cfg: &OpeningRangeConfig,
+    symbol: &str,
+) -> Vec<StrategyResult> {
+    if matches!(data_quality, DataState::Unavailable | DataState::Simulated) {
         return vec![];
     }
     let mut out = Vec::new();
     let price = candles.last().map(|c| c.close);
-    let now = Utc::now();
+    let now = clock_from_candles(candles);
 
-    // EMA trend pullback
+    // EMA trend pullback — developing condition, not a confirmed breakout
     if let (Some(e9), Some(e21), Some(px)) = (ind.ema9, ind.ema21, price) {
         if e9 > e21 && px >= e9 * 0.998 && px <= e9 * 1.004 {
             out.push(result(
@@ -98,11 +133,13 @@ pub fn evaluate_strategies(
                 data_quality,
                 vec![
                     format!("EMA9 ({e9:.2}) above EMA21 ({e21:.2})"),
-                    format!("Price {px:.2} near EMA9 pullback zone"),
+                    format!("Price {px:.2} near EMA9 pullback zone (observed condition)"),
                 ],
                 vec!["Requires confirmation candle close above EMA9".into()],
                 "Close back below EMA21",
                 Some(0.55),
+                Some("DETECTED"),
+                symbol,
             ));
         }
         if e9 < e21 && px <= e9 * 1.002 && px >= e9 * 0.996 {
@@ -114,121 +151,103 @@ pub fn evaluate_strategies(
                 data_quality,
                 vec![
                     format!("EMA9 ({e9:.2}) below EMA21 ({e21:.2})"),
-                    format!("Price {px:.2} near EMA9 pullback zone"),
+                    format!("Price {px:.2} near EMA9 pullback zone (observed condition)"),
                 ],
                 vec!["Requires confirmation candle close below EMA9".into()],
                 "Close back above EMA21",
                 Some(0.55),
+                Some("DETECTED"),
+                symbol,
             ));
         }
     }
 
-    // VWAP breakout / rejection
+    // VWAP reclaim / rejection using session-correct VWAP
     if let (Some(vwap), Some(px)) = (ind.vwap, price) {
         if px > vwap * 1.001 {
             out.push(result(
-                "vwap_breakout_rejection",
+                "vwap_reclaim",
                 Direction::Bullish,
                 now,
                 px,
                 data_quality,
-                vec![format!("Price {px:.2} above session VWAP {vwap:.2}")],
-                vec!["VWAP alone is not a trade signal".into()],
+                vec![format!(
+                    "Price {px:.2} above session VWAP {vwap:.2} (session-reset)"
+                )],
+                vec!["Position vs VWAP is a condition, not a confirmed breakout".into()],
                 "Close back below VWAP",
                 Some(0.45),
+                Some("DETECTED"),
+                symbol,
             ));
         } else if px < vwap * 0.999 {
             out.push(result(
-                "vwap_breakout_rejection",
+                "vwap_rejection",
                 Direction::Bearish,
                 now,
                 px,
                 data_quality,
-                vec![format!("Price {px:.2} below session VWAP {vwap:.2}")],
-                vec!["VWAP alone is not a trade signal".into()],
+                vec![format!(
+                    "Price {px:.2} below session VWAP {vwap:.2} (session-reset)"
+                )],
+                vec!["Position vs VWAP is a condition, not a confirmed breakout".into()],
                 "Close back above VWAP",
                 Some(0.45),
+                Some("DETECTED"),
+                symbol,
             ));
         }
     }
 
-    // Momentum continuation (RSI)
-    if let (Some(rsi), Some(px)) = (ind.rsi14, price) {
-        if rsi >= 55.0 && rsi <= 70.0 {
-            if matches!(classify_regime(ind, candles), Regime::BullishTrend) {
-                out.push(result(
-                    "momentum_continuation",
-                    Direction::Bullish,
-                    now,
-                    px,
-                    data_quality,
-                    vec![format!("RSI14 {rsi:.1} in bullish continuation band")],
-                    vec!["Overbought risk if RSI > 70".into()],
-                    "RSI falls below 50",
-                    Some(0.5),
-                ));
-            }
-        }
-        if rsi <= 45.0 && rsi >= 30.0 {
-            if matches!(classify_regime(ind, candles), Regime::BearishTrend) {
-                out.push(result(
-                    "momentum_continuation",
-                    Direction::Bearish,
-                    now,
-                    px,
-                    data_quality,
-                    vec![format!("RSI14 {rsi:.1} in bearish continuation band")],
-                    vec!["Oversold bounce risk if RSI < 30".into()],
-                    "RSI rises above 50",
-                    Some(0.5),
-                ));
-            }
-        }
-    }
-
-    // Opening range breakout (first N bars vs later)
-    if candles.len() >= 20 {
-        let or_bars = &candles[..6.min(candles.len())];
-        let or_high = or_bars.iter().map(|c| c.high).fold(f64::MIN, f64::max);
-        let or_low = or_bars.iter().map(|c| c.low).fold(f64::MAX, f64::min);
-        if let Some(last) = candles.last() {
-            if last.close > or_high {
-                out.push(result(
-                    "opening_range_breakout",
-                    Direction::Bullish,
-                    now,
-                    last.close,
-                    data_quality,
-                    vec![format!(
-                        "Close {:.2} above opening-range high {:.2}",
-                        last.close, or_high
-                    )],
-                    vec!["Intraday ORB needs session context".into()],
-                    format!("Close back below {or_high:.2}"),
-                    Some(0.6),
-                ));
-            } else if last.close < or_low {
-                out.push(result(
-                    "opening_range_breakout",
-                    Direction::Bearish,
-                    now,
-                    last.close,
-                    data_quality,
-                    vec![format!(
-                        "Close {:.2} below opening-range low {:.2}",
-                        last.close, or_low
-                    )],
-                    vec!["Intraday ORB needs session context".into()],
-                    format!("Close back above {or_low:.2}"),
-                    Some(0.6),
-                ));
-            }
+    // Session-aware opening range (execution TF = orb_cfg.bar_minutes)
+    let orb = evaluate_opening_range(candles, orb_cfg);
+    if matches!(
+        orb.lifecycle,
+        OrbLifecycle::Triggered | OrbLifecycle::AlreadyTriggered
+    ) {
+        if let (Some(dir), Some(ts), Some(px)) =
+            (orb.direction, orb.trigger_timestamp, orb.trigger_close)
+        {
+            let direction = match dir {
+                OrbDirection::Bullish => Direction::Bullish,
+                OrbDirection::Bearish => Direction::Bearish,
+            };
+            let life = match orb.lifecycle {
+                OrbLifecycle::Triggered => "CONFIRMED_RESEARCH",
+                OrbLifecycle::AlreadyTriggered => "CONFIRMED_RESEARCH",
+                _ => "WATCHING",
+            };
+            let inv = match dir {
+                OrbDirection::Bullish => {
+                    format!("Close back below OR high {:.2}", orb.or_high.unwrap_or(px))
+                }
+                OrbDirection::Bearish => {
+                    format!("Close back above OR low {:.2}", orb.or_low.unwrap_or(px))
+                }
+            };
+            out.push(result(
+                match dir {
+                    OrbDirection::Bullish => "opening_range_breakout",
+                    OrbDirection::Bearish => "opening_range_breakdown",
+                },
+                direction,
+                ts,
+                px,
+                data_quality,
+                orb.evidence.clone(),
+                orb.contradictions.clone(),
+                inv,
+                Some(0.65),
+                Some(life),
+                symbol,
+            ));
         }
     }
 
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn result(
     strategy: &str,
     direction: Direction,
@@ -239,9 +258,11 @@ fn result(
     contradictions: Vec<String>,
     invalidation: impl Into<String>,
     setup_score: Option<f32>,
+    lifecycle: Option<&str>,
+    symbol: &str,
 ) -> StrategyResult {
     StrategyResult {
-        id: Uuid::new_v4().to_string(),
+        id: stable_id(strategy, direction, ts, symbol),
         strategy: strategy.into(),
         direction,
         trigger_timestamp: ts,
@@ -253,13 +274,14 @@ fn result(
         signal_expires_at: Some(ts + chrono::Duration::hours(4)),
         data_quality: dq,
         note: "setup_score is a heuristic research score, not a win probability".into(),
+        lifecycle: lifecycle.map(|s| s.to_string()),
     }
 }
 
 pub fn to_signal_states(strategies: &[StrategyResult]) -> Vec<SignalState> {
     if strategies.is_empty() {
         return vec![SignalState {
-            id: Uuid::new_v4().to_string(),
+            id: Uuid::nil().to_string(),
             state: "WAIT".into(),
             strategy: None,
             direction: None,
@@ -283,14 +305,15 @@ pub fn to_signal_states(strategies: &[StrategyResult]) -> Vec<SignalState> {
                 strategy: Some(s.strategy.clone()),
                 direction: Some(s.direction),
                 explanation: format!(
-                    "{} {:?} — {}",
+                    "{} {:?} [{}] — {}",
                     s.strategy,
                     s.direction,
+                    s.lifecycle.as_deref().unwrap_or("n/a"),
                     s.evidence.first().cloned().unwrap_or_default()
                 ),
                 created_at: s.trigger_timestamp,
                 data_quality: s.data_quality,
-                live_recommendation: false, // blocked without verified options quotes
+                live_recommendation: false,
             }
         })
         .collect()
@@ -299,6 +322,8 @@ pub fn to_signal_states(strategies: &[StrategyResult]) -> Vec<SignalState> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::TimeZone;
+    use chrono_tz::America::New_York;
     use optiondesk_core::Candle;
     use optiondesk_indicators::compute_snapshot;
 
@@ -319,6 +344,34 @@ mod tests {
             .collect()
     }
 
+    /// NY regular-session bars with a confirmed 15m OR breakout on day 2.
+    fn orb_fixture() -> Vec<Candle> {
+        let mk = |y, m, d, hh, mm, o, h, l, c| {
+            let local = New_York
+                .with_ymd_and_hms(y, m, d, hh, mm, 0)
+                .single()
+                .unwrap();
+            Candle {
+                time: local.timestamp(),
+                open: o,
+                high: h,
+                low: l,
+                close: c,
+                volume: Some(1000.0),
+                incomplete: false,
+            }
+        };
+        vec![
+            mk(2026, 3, 9, 9, 30, 700.0, 710.0, 690.0, 705.0),
+            mk(2026, 3, 9, 9, 35, 705.0, 712.0, 700.0, 708.0),
+            mk(2026, 3, 9, 9, 40, 708.0, 715.0, 707.0, 714.0),
+            mk(2026, 3, 10, 9, 30, 100.0, 101.0, 99.5, 100.5),
+            mk(2026, 3, 10, 9, 35, 100.5, 101.5, 100.0, 101.0),
+            mk(2026, 3, 10, 9, 40, 101.0, 102.0, 100.8, 101.2),
+            mk(2026, 3, 10, 9, 45, 101.2, 103.0, 101.0, 102.5),
+        ]
+    }
+
     #[test]
     fn detects_bullish_regime() {
         let c = uptrend();
@@ -327,17 +380,24 @@ mod tests {
     }
 
     #[test]
-    fn strategies_not_empty_on_trend() {
-        let c = uptrend();
+    fn strategies_include_session_orb() {
+        let c = orb_fixture();
         let ind = compute_snapshot(&c);
         let s = evaluate_strategies(&c, &ind, DataState::Delayed);
-        assert!(!s.is_empty());
-        assert!(s.iter().all(|x| x.live_recommendation_blocked()));
+        assert!(
+            s.iter().any(|x| x.strategy.contains("opening_range")),
+            "got {:?}",
+            s.iter().map(|x| &x.strategy).collect::<Vec<_>>()
+        );
     }
 
-    impl StrategyResult {
-        fn live_recommendation_blocked(&self) -> bool {
-            true // all research-only in this milestone
-        }
+    #[test]
+    fn stable_ids_repeat() {
+        let c = orb_fixture();
+        let ind = compute_snapshot(&c);
+        let a = evaluate_strategies(&c, &ind, DataState::Delayed);
+        let b = evaluate_strategies(&c, &ind, DataState::Delayed);
+        assert!(!a.is_empty());
+        assert_eq!(a[0].id, b[0].id);
     }
 }

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Timeframe;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     #[serde(default)]
     pub ai: AiConfig,
@@ -12,17 +12,6 @@ pub struct AppConfig {
     pub trading: TradingConfig,
     #[serde(default)]
     pub server: ServerConfig,
-}
-
-impl Default for AppConfig {
-    fn default() -> Self {
-        Self {
-            ai: AiConfig::default(),
-            market_data: MarketDataConfig::default(),
-            trading: TradingConfig::default(),
-            server: ServerConfig::default(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

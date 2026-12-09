@@ -54,14 +54,7 @@ impl Timeframe {
     }
 
     pub fn all() -> &'static [Timeframe] {
-        &[
-            Self::M1,
-            Self::M5,
-            Self::M15,
-            Self::M30,
-            Self::H1,
-            Self::D1,
-        ]
+        &[Self::M1, Self::M5, Self::M15, Self::M30, Self::H1, Self::D1]
     }
 }
 

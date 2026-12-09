@@ -1,7 +1,11 @@
 //! Technical indicators computed from validated candles.
 
-use optiondesk_core::Candle;
+mod vwap;
+
+use optiondesk_core::{current_session_ohlc, previous_regular_session_hl, Candle};
 use serde::{Deserialize, Serialize};
+
+pub use vwap::{session_vwap, session_vwap_series};
 
 /// Exponential moving average. Returns `None` when history is insufficient.
 pub fn ema(values: &[f64], period: usize) -> Option<f64> {
@@ -9,13 +13,10 @@ pub fn ema(values: &[f64], period: usize) -> Option<f64> {
         return None;
     }
     let alpha = 2.0 / (period as f64 + 1.0);
-    Some(
-        values[period..]
-            .iter()
-            .fold(values[..period].iter().sum::<f64>() / period as f64, |e, v| {
-                alpha * v + (1.0 - alpha) * e
-            }),
-    )
+    Some(values[period..].iter().fold(
+        values[..period].iter().sum::<f64>() / period as f64,
+        |e, v| alpha * v + (1.0 - alpha) * e,
+    ))
 }
 
 /// Full EMA series aligned to input length; leading values are `None`.
@@ -39,39 +40,6 @@ pub fn sma(values: &[f64], period: usize) -> Option<f64> {
         return None;
     }
     Some(values[values.len() - period..].iter().sum::<f64>() / period as f64)
-}
-
-pub fn sma_series(values: &[f64], period: usize) -> Vec<Option<f64>> {
-    let mut out = vec![None; values.len()];
-    if period == 0 || values.iter().any(|v| !v.is_finite()) {
-        return out;
-    }
-    for i in (period - 1)..values.len() {
-        let slice = &values[i + 1 - period..=i];
-        out[i] = Some(slice.iter().sum::<f64>() / period as f64);
-    }
-    out
-}
-
-/// Session VWAP from candles (uses typical price). Resets are caller's responsibility
-/// when passing a single-session slice.
-pub fn session_vwap(candles: &[Candle]) -> Option<f64> {
-    let mut pv = 0.0;
-    let mut vol = 0.0;
-    for c in candles {
-        let v = c.volume.unwrap_or(0.0);
-        if !v.is_finite() || v <= 0.0 {
-            continue;
-        }
-        let tp = (c.high + c.low + c.close) / 3.0;
-        pv += tp * v;
-        vol += v;
-    }
-    if vol <= 0.0 {
-        None
-    } else {
-        Some(pv / vol)
-    }
 }
 
 pub fn rsi(values: &[f64], period: usize) -> Option<f64> {
@@ -127,7 +95,6 @@ pub fn macd(values: &[f64]) -> Option<MacdPoint> {
     let ema12 = ema(values, 12)?;
     let ema26 = ema(values, 26)?;
     let line = ema12 - ema26;
-    // Signal needs MACD series — approximate with last available using closes proxy.
     let macd_series: Vec<f64> = {
         let e12 = ema_series(values, 12);
         let e26 = ema_series(values, 26);
@@ -190,6 +157,7 @@ pub struct IndicatorSnapshot {
     pub ema21: Option<f64>,
     pub ema50: Option<f64>,
     pub sma200: Option<f64>,
+    /// Latest regular-session VWAP (resets each NY session).
     pub vwap: Option<f64>,
     pub rsi14: Option<f64>,
     pub atr14: Option<f64>,
@@ -198,12 +166,22 @@ pub struct IndicatorSnapshot {
     pub roc10: Option<f64>,
     pub ema9_series: Vec<Option<f64>>,
     pub ema21_series: Vec<Option<f64>>,
+    pub ema50_series: Vec<Option<f64>>,
+    /// Session VWAP series; `None` off regular session / between sessions.
+    pub vwap_series: Vec<Option<f64>>,
     pub times: Vec<i64>,
+    pub session_open: Option<f64>,
+    pub session_high: Option<f64>,
+    pub session_low: Option<f64>,
+    pub previous_session_high: Option<f64>,
+    pub previous_session_low: Option<f64>,
 }
 
 pub fn compute_snapshot(candles: &[Candle]) -> IndicatorSnapshot {
     let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
     let times: Vec<i64> = candles.iter().map(|c| c.time).collect();
+    let (session_open, session_high, session_low, _) = current_session_ohlc(candles);
+    let (previous_session_high, previous_session_low) = previous_regular_session_hl(candles);
     IndicatorSnapshot {
         ema9: ema(&closes, 9),
         ema21: ema(&closes, 21),
@@ -217,7 +195,14 @@ pub fn compute_snapshot(candles: &[Candle]) -> IndicatorSnapshot {
         roc10: rate_of_change(&closes, 10),
         ema9_series: ema_series(&closes, 9),
         ema21_series: ema_series(&closes, 21),
+        ema50_series: ema_series(&closes, 50),
+        vwap_series: session_vwap_series(candles),
         times,
+        session_open,
+        session_high,
+        session_low,
+        previous_session_high,
+        previous_session_low,
     }
 }
 

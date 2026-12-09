@@ -11,6 +11,7 @@ use crate::snapshot::MarketSnapshot;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(tag = "type", content = "payload")]
+#[allow(clippy::large_enum_variant)]
 pub enum MarketEvent {
     #[serde(rename = "market.snapshot")]
     Snapshot(MarketSnapshot),

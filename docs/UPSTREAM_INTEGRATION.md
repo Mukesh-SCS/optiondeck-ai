@@ -2,18 +2,31 @@
 
 Concepts adapted from third-party repositories. Only rows with working Rust code and tests are marked **Integrated**.
 
-| Original functionality | Original source | Rust implementation | Options adaptations | Status | License |
-| --- | --- | --- | --- | --- | --- |
-| Yahoo v8 chart fetch (query2→query1, UA, 429 backoff) | `day-trader-skill/trader-scanner/scan.py` (`yahoo_get`, `chart_path`, `parse_chart`) | `crates/market-data/src/yahoo.rs` | Underlying SPY only; no live options chain | **Integrated** | MIT (Jake Schincariol) |
-| Opening-range breakout research scan | `day-trader-skill/trader-scanner` ORB logic | `crates/server/src/strategies.rs` (`opening_range_breakout`) | Maps to WATCH_CALL / WATCH_PUT research states; no broker orders | **Integrated** (simplified) | MIT |
-| Risk PASS/BLOCK before execution | `day-trader-skill/trader-risk/check.py` | `crates/server/src/risk.rs` | Full premium = max loss for long options; blocks without options quotes | **Integrated** (subset) | MIT |
-| Time Machine replay | `day-trader-skill/trader-timemachine` | — | Options outcome evaluation when quotes exist | Not started | MIT |
-| Multi-agent debate / structured roles | `TauricResearch/TradingAgents` | `crates/ai-providers` agents + Ollama JSON schema | Options analysis agent reserved; risk never overridden by AI | Partial (technical + supervisor) | Apache-2.0 |
-| News monitor | `day-trader-skill/trader-news` | — | Cite news in AI context | Not started | MIT |
+Primary reference: [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) @ `3d0f4ef6986f4984b7c6bd46f7ff4f87744c3abd` (MIT).
+
+Also inspected: [trader-skill](https://github.com/Jakeschincariol/trader-skill); [TradingAgents](https://github.com/TauricResearch/TradingAgents) (Apache-2.0) for agent role patterns only.
+
+| Upstream repo | Commit | Original skill / file | Original rule | Rust implementation | SPY options changes | Tests | License |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| day-trader-skill | 3d0f4ef | trader-scanner / `scan.py` ORB | First completed 5m close strictly beyond OR high/low | `skill-engine/opening_range.rs` + `scanner.rs` | SPY session OR; bullish+bearish; wick rejected | ORB unit + m2b t01–t03 | MIT |
+| day-trader-skill | 3d0f4ef | trader-scanner daily setups | close-only daily patterns | Deferred (universe scan) | N/A | Documented deferred | MIT |
+| day-trader-skill | 3d0f4ef | trader-entry | Confirm close / freshness | `skill-engine/entry.rs` | Underlying research only; not options fill | Entry expired/confirm tests | MIT |
+| day-trader-skill | 3d0f4ef | trader-exit | Structural stop / 2R targets | `skill-engine/exit.rs` | Underlying levels ≠ premium P/L | Bullish/bearish geometry tests | MIT |
+| day-trader-skill | 3d0f4ef | trader-risk / `check.py` | PASS/BLOCK | `skill-engine/risk_gate.rs` + server `risk.rs` | Missing options → BLOCK live | t19–t20 | MIT |
+| day-trader-skill | 3d0f4ef | trader-budget / alerts | Budget + alert dedupe | SKILL.md + signal event dedupe | Research alerts only | Signal upsert / WS hash tests | MIT |
+| day-trader-skill | 3d0f4ef | trader-news / timemachine | News + replay | Interfaces only | Deferred M2-D/E | — | MIT |
+| TradingAgents | (inspect) | multi-agent roles | Debate / structured agents | `ai-providers` + supervisor SKILL | AI cannot override risk | AI failure ≠ quant failure | Apache-2.0 |
+| OptionDesk native | — | VWAP / EMA / S/R / momentum / failed BO | Session-aware sequences | `skill-engine/scanner.rs` | SPY regular session | Scanner + decision conflict tests | MIT |
+
+## Yahoo chart fetch (M1/M2-A)
+
+| Original functionality | Original source | Rust implementation | Status |
+| --- | --- | --- | --- |
+| Yahoo v8 chart fetch | `scan.py` yahoo helpers | `crates/market-data/src/yahoo.rs` | Integrated |
 
 ## Attribution
 
 - day-trader-skill / trader-skill: MIT © Jake Schincariol — see `THIRD_PARTY_NOTICES`
 - TradingAgents: Apache License 2.0 © Tauric Research
 
-No Python runtime dependency. Logic was reimplemented in Rust rather than vendoring Python sources.
+No Python or Claude Code production runtime dependency. Logic was reimplemented in Rust.

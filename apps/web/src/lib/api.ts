@@ -46,3 +46,23 @@ export async function analyzeMarket(): Promise<Record<string, unknown>> {
 export async function fetchHealth(): Promise<Record<string, unknown>> {
   return json(await fetch('/api/health'))
 }
+
+export async function fetchDecision(): Promise<Record<string, unknown>> {
+  return json(await fetch('/api/decision/current'))
+}
+
+export async function fetchSkillsStatus(): Promise<Record<string, unknown>> {
+  return json(await fetch('/api/skills/status'))
+}
+
+export async function fetchTradePlans(): Promise<Record<string, unknown>> {
+  return json(await fetch('/api/trade-plans'))
+}
+
+export async function fetchRiskStatus(): Promise<Record<string, unknown>> {
+  return json(await fetch('/api/risk/status'))
+}
+
+export async function fetchScannerResults(): Promise<Record<string, unknown>> {
+  return json(await fetch('/api/scanner/results'))
+}

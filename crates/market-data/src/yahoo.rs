@@ -63,9 +63,7 @@ impl YahooFinanceProvider {
                                 return serde_json::from_str(&body)
                                     .map_err(|e| MarketDataError::Parse(e.to_string()));
                             }
-                            return Err(MarketDataError::Http(format!(
-                                "HTTP {status} for {path}"
-                            )));
+                            return Err(MarketDataError::Http(format!("HTTP {status} for {path}")));
                         }
                         return serde_json::from_str(&body)
                             .map_err(|e| MarketDataError::Parse(e.to_string()));
@@ -87,7 +85,11 @@ impl YahooFinanceProvider {
         )))
     }
 
-    pub fn parse_chart(doc: &Value, symbol: &str, timeframe: Timeframe) -> Result<(CandleSeries, UnderlyingQuote, DataProvenance)> {
+    pub fn parse_chart(
+        doc: &Value,
+        symbol: &str,
+        timeframe: Timeframe,
+    ) -> Result<(CandleSeries, UnderlyingQuote, DataProvenance)> {
         let retrieved_at = Utc::now();
         let chart = doc
             .get("chart")
@@ -165,8 +167,8 @@ impl YahooFinanceProvider {
         let series = CandleSeries::new(symbol, timeframe.as_str(), candles).sanitize();
 
         let price = f64_field(&meta, "regularMarketPrice");
-        let previous_close = f64_field(&meta, "previousClose")
-            .or_else(|| f64_field(&meta, "chartPreviousClose"));
+        let previous_close =
+            f64_field(&meta, "previousClose").or_else(|| f64_field(&meta, "chartPreviousClose"));
         let change = match (price, previous_close) {
             (Some(p), Some(pc)) => Some(p - pc),
             _ => None,
@@ -220,13 +222,7 @@ fn col(obj: &Value, key: &str) -> Vec<Option<f64>> {
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .map(|v| {
-                    if v.is_null() {
-                        None
-                    } else {
-                        v.as_f64()
-                    }
-                })
+                .map(|v| if v.is_null() { None } else { v.as_f64() })
                 .collect()
         })
         .unwrap_or_default()
@@ -260,13 +256,20 @@ fn previous_session_hl(series: &CandleSeries) -> (Option<f64>, Option<f64>) {
     if prior.is_empty() {
         return (None, None);
     }
-    let day = prior.last().and_then(|c| c.open_time_utc()).map(|t| t.date_naive());
+    let day = prior
+        .last()
+        .and_then(|c| c.open_time_utc())
+        .map(|t| t.date_naive());
     let Some(day) = day else {
         return (None, None);
     };
     let day_bars: Vec<_> = prior
         .into_iter()
-        .filter(|c| c.open_time_utc().map(|t| t.date_naive() == day).unwrap_or(false))
+        .filter(|c| {
+            c.open_time_utc()
+                .map(|t| t.date_naive() == day)
+                .unwrap_or(false)
+        })
         .collect();
     let high = day_bars.iter().map(|c| c.high).reduce(f64::max);
     let low = day_bars.iter().map(|c| c.low).reduce(f64::min);
@@ -422,8 +425,7 @@ mod tests {
                 }]
             }
         });
-        let (series, _, _) =
-            YahooFinanceProvider::parse_chart(&doc, "SPY", Timeframe::M1).unwrap();
+        let (series, _, _) = YahooFinanceProvider::parse_chart(&doc, "SPY", Timeframe::M1).unwrap();
         assert_eq!(series.candles.len(), 1);
     }
 

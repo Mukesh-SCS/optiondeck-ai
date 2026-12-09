@@ -13,6 +13,7 @@ optiondesk-core = { workspace = true }
 optiondesk-market-data = { workspace = true }
 optiondesk-indicators = { workspace = true }
 optiondesk-ai-providers = { workspace = true }
+optiondesk-skill-engine = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
@@ -29,3 +30,6 @@ async-trait = { workspace = true }
 uuid = { workspace = true }
 toml = { workspace = true }
 parking_lot = { workspace = true }
+rust_decimal = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }

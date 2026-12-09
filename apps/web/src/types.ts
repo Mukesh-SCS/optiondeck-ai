@@ -59,9 +59,16 @@ export interface Indicators {
   atr14?: number | null
   macd?: { macd: number; signal: number; histogram: number } | null
   bollinger?: { mid: number; upper: number; lower: number } | null
-  ema9_series: Array<number | null>
-  ema21_series: Array<number | null>
-  times: number[]
+  ema9_series?: Array<number | null>
+  ema21_series?: Array<number | null>
+  ema50_series?: Array<number | null>
+  vwap_series?: Array<number | null>
+  times?: number[]
+  session_open?: number | null
+  session_high?: number | null
+  session_low?: number | null
+  previous_session_high?: number | null
+  previous_session_low?: number | null
 }
 
 export interface StrategyResult {

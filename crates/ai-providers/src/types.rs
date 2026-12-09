@@ -58,15 +58,13 @@ impl AgentAnalysis {
         let evidence = string_list(value.get("evidence"));
         let contradictions = string_list(value.get("contradictions"));
         let uncertainties = string_list(value.get("uncertainties"));
-        let data_timestamp = value
-            .get("data_timestamp")
-            .and_then(|v| {
-                if v.is_null() {
-                    None
-                } else {
-                    serde_json::from_value(v.clone()).ok()
-                }
-            });
+        let data_timestamp = value.get("data_timestamp").and_then(|v| {
+            if v.is_null() {
+                None
+            } else {
+                serde_json::from_value(v.clone()).ok()
+            }
+        });
         let summary = value
             .get("summary")
             .and_then(|v| v.as_str())

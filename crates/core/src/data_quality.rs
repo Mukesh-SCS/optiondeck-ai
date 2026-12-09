@@ -64,7 +64,11 @@ impl DataProvenance {
         }
     }
 
-    pub fn unavailable(source: impl Into<String>, retrieved_at: DateTime<Utc>, reason: impl Into<String>) -> Self {
+    pub fn unavailable(
+        source: impl Into<String>,
+        retrieved_at: DateTime<Utc>,
+        reason: impl Into<String>,
+    ) -> Self {
         Self {
             state: DataState::Unavailable,
             source: source.into(),
@@ -90,7 +94,8 @@ impl DataProvenance {
                 .into(),
         );
 
-        let data_age_seconds = exchange_timestamp.map(|ts| (retrieved_at - ts).num_milliseconds() as f64 / 1000.0);
+        let data_age_seconds =
+            exchange_timestamp.map(|ts| (retrieved_at - ts).num_milliseconds() as f64 / 1000.0);
 
         let state = match data_age_seconds {
             None => {

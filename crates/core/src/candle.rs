@@ -57,7 +57,11 @@ pub struct CandleSeries {
 }
 
 impl CandleSeries {
-    pub fn new(symbol: impl Into<String>, timeframe: impl Into<String>, candles: Vec<Candle>) -> Self {
+    pub fn new(
+        symbol: impl Into<String>,
+        timeframe: impl Into<String>,
+        candles: Vec<Candle>,
+    ) -> Self {
         Self {
             symbol: symbol.into(),
             timeframe: timeframe.into(),

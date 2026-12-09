@@ -1,3 +1,5 @@
+mod opening_range;
+mod research;
 mod risk;
 mod routes;
 mod state;
@@ -20,8 +22,9 @@ use tracing::{info, warn};
 async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info,optiondesk_server=debug,optiondesk_market_data=info".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+                "info,optiondesk_server=debug,optiondesk_market_data=info".into()
+            }),
         )
         .init();
 
@@ -49,25 +52,27 @@ async fn main() {
 
     let cache = MarketCache::new();
 
-    let provider: Arc<dyn optiondesk_market_data::MarketDataProvider> =
-        if config.market_data.mode.eq_ignore_ascii_case("simulated")
-            || std::env::var("MARKET_DATA_MODE").unwrap_or_default() == "simulated"
-        {
-            warn!("SIMULATED market data mode explicitly enabled");
-            Arc::new(SimulationProvider)
-        } else {
-            match YahooFinanceProvider::new(
-                config.market_data.request_timeout_seconds,
-                config.market_data.stale_after_seconds,
-            ) {
-                Ok(y) => Arc::new(y),
-                Err(e) => {
-                    warn!(error = %e, "failed to init Yahoo provider — refusing silent synthetic fallback");
-                    // Still start with Yahoo struct error path via Simulation only if forced
-                    panic!("Cannot start without market data provider: {e}");
-                }
+    let provider: Arc<dyn optiondesk_market_data::MarketDataProvider> = if config
+        .market_data
+        .mode
+        .eq_ignore_ascii_case("simulated")
+        || std::env::var("MARKET_DATA_MODE").unwrap_or_default() == "simulated"
+    {
+        warn!("SIMULATED market data mode explicitly enabled");
+        Arc::new(SimulationProvider)
+    } else {
+        match YahooFinanceProvider::new(
+            config.market_data.request_timeout_seconds,
+            config.market_data.stale_after_seconds,
+        ) {
+            Ok(y) => Arc::new(y),
+            Err(e) => {
+                warn!(error = %e, "failed to init Yahoo provider — refusing silent synthetic fallback");
+                // Still start with Yahoo struct error path via Simulation only if forced
+                panic!("Cannot start without market data provider: {e}");
             }
-        };
+        }
+    };
 
     let (poller, _rx) = MarketPoller::new(
         provider.clone(),
@@ -86,12 +91,26 @@ async fn main() {
             price = ?snap.quote.price,
             "initial market snapshot loaded"
         ),
-        Err(e) => warn!(error = %e, "initial market snapshot failed — chart will show UNAVAILABLE until recovery"),
+        Err(e) => {
+            warn!(error = %e, "initial market snapshot failed — chart will show UNAVAILABLE until recovery")
+        }
     }
     poller.clone().spawn();
 
     let ollama = Arc::new(OllamaProvider::new(ai_settings.get().base_url.clone()));
     let ai = Arc::new(AgentOrchestrator::new(ollama, ai_settings.clone()));
+
+    let research = Arc::new(
+        research::ResearchEngine::new(
+            PathBuf::from("skills"),
+            PathBuf::from("data/research_signals.db"),
+        )
+        .unwrap_or_else(|e| {
+            warn!(error = %e, "research engine init failed — using in-memory fallback");
+            research::ResearchEngine::new(PathBuf::from("skills"), PathBuf::from(":memory:"))
+                .expect("in-memory research engine")
+        }),
+    );
 
     let state = AppState {
         config: config.clone(),
@@ -101,6 +120,7 @@ async fn main() {
         ai_settings,
         symbol: Arc::new(parking_lot::RwLock::new(symbol)),
         timeframe: Arc::new(parking_lot::RwLock::new(timeframe)),
+        research,
     };
 
     let cors = CorsLayer::new()
@@ -116,9 +136,22 @@ async fn main() {
         .route("/api/indicators", get(routes::indicators))
         .route("/api/strategies", get(routes::strategies_handler))
         .route("/api/signals/current", get(routes::signals_current))
+        .route("/api/signals/history", get(routes::signals_history))
+        .route("/api/signals/{id}", get(routes::signals_by_id))
+        .route("/api/skills", get(routes::skills_list))
+        .route("/api/skills/status", get(routes::skills_status))
+        .route("/api/scanner/results", get(routes::scanner_results))
+        .route("/api/market/regime", get(routes::market_regime))
+        .route("/api/market/multi-timeframe", get(routes::market_mtf))
+        .route("/api/trade-plans", get(routes::trade_plans))
+        .route("/api/decision/current", get(routes::decision_current))
+        .route("/api/risk/status", get(routes::risk_status))
         .route("/api/options/chain", get(routes::options_chain))
         .route("/api/ai/status", get(routes::ai_status))
-        .route("/api/ai/settings", get(routes::ai_settings_get).put(routes::ai_settings_put))
+        .route(
+            "/api/ai/settings",
+            get(routes::ai_settings_get).put(routes::ai_settings_put),
+        )
         .route("/api/ai/test-connection", post(routes::ai_test_connection))
         .route("/api/ai/test-inference", post(routes::ai_test_inference))
         .route("/api/ai/analyze", post(routes::ai_analyze))

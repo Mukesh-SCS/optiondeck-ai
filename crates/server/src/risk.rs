@@ -75,8 +75,9 @@ pub fn evaluate(req: &RiskRequest) -> RiskDecision {
         approved: reasons.is_empty(),
         reasons,
         max_loss_premium: max_loss,
-        side_note: "Long options: max loss is full premium paid (plus fees). Stop-loss is not guaranteed."
-            .into(),
+        side_note:
+            "Long options: max loss is full premium paid (plus fees). Stop-loss is not guaranteed."
+                .into(),
     }
 }
 

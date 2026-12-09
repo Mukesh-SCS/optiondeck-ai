@@ -76,7 +76,7 @@ impl SharedAiSettings {
         F: FnOnce(&mut AiRuntimeSettings),
     {
         let mut guard = self.inner.write();
-        f(&mut *guard);
+        f(&mut guard);
         // Enforce embedding model is never used for generation.
         if guard.model.contains("embed") {
             guard.model = "qwen3:4b-instruct".into();

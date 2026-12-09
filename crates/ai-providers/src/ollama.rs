@@ -7,9 +7,7 @@ use tracing::warn;
 
 use crate::error::{AiError, Result};
 use crate::provider::AiProvider;
-use crate::types::{
-    AgentAnalysis, AiConnectionStatus, MarketContextPayload, ModelInfo,
-};
+use crate::types::{AgentAnalysis, AiConnectionStatus, MarketContextPayload, ModelInfo};
 
 pub struct OllamaProvider {
     client: reqwest::Client,
@@ -157,9 +155,8 @@ impl AiProvider for OllamaProvider {
         }
         // Prefer /api/generate (verified locally) over /api/chat for structured JSON.
         let url = format!("{}/api/generate", self.base_url);
-        let prompt = format!(
-            "{system}\n\nUSER CONTEXT:\n{user}\n\nRespond with a single JSON object only."
-        );
+        let prompt =
+            format!("{system}\n\nUSER CONTEXT:\n{user}\n\nRespond with a single JSON object only.");
         let payload = json!({
             "model": model,
             "prompt": prompt,
@@ -218,13 +215,12 @@ impl AiProvider for OllamaProvider {
              Return JSON with keys: agent, market_bias (bullish|bearish|neutral), evidence (string[]), \
              contradictions (string[]), uncertainties (string[]), data_timestamp (string|null), summary (string)."
         );
-        let user = serde_json::to_string(context)
-            .map_err(|e| AiError::InvalidResponse(e.to_string()))?;
+        let user =
+            serde_json::to_string(context).map_err(|e| AiError::InvalidResponse(e.to_string()))?;
         let (value, latency) = self
             .generate_json(model, &system, &user, temperature, timeout_secs)
             .await?;
-        let mut analysis =
-            AgentAnalysis::validate_schema(&value).map_err(AiError::Schema)?;
+        let mut analysis = AgentAnalysis::validate_schema(&value).map_err(AiError::Schema)?;
         if analysis.agent.is_empty() {
             analysis.agent = agent.to_string();
         }

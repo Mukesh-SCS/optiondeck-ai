@@ -11,7 +11,7 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 import { useMarketStore } from '../store/marketStore'
-import type { Candle } from '../types'
+import type { Candle, Indicators } from '../types'
 
 type LinePoint = { time: UTCTimestamp; value: number }
 
@@ -45,28 +45,18 @@ function sanitizeCandles(raw: Candle[] | null | undefined): Candle[] {
     .map(([, c]) => c)
 }
 
-function emaPoints(candles: Candle[], period: number): LinePoint[] {
-  if (candles.length < period) return []
-  const alpha = 2 / (period + 1)
-  let e = candles.slice(0, period).reduce((s, c) => s + c.close, 0) / period
-  const out: LinePoint[] = [{ time: toUtc(candles[period - 1].time), value: e }]
-  for (let i = period; i < candles.length; i++) {
-    e = alpha * candles[i].close + (1 - alpha) * e
-    out.push({ time: toUtc(candles[i].time), value: e })
-  }
-  return out
-}
-
-function vwapPoints(candles: Candle[]): LinePoint[] {
-  let pv = 0
-  let vol = 0
+/** Prefer backend series (session-correct VWAP / aligned EMAs). */
+function seriesFromBackend(
+  times: number[] | undefined,
+  values: Array<number | null> | undefined,
+): LinePoint[] {
+  if (!times?.length || !values?.length) return []
+  const n = Math.min(times.length, values.length)
   const out: LinePoint[] = []
-  for (const c of candles) {
-    const v = c.volume ?? 0
-    if (!(v > 0)) continue
-    pv += ((c.high + c.low + c.close) / 3) * v
-    vol += v
-    out.push({ time: toUtc(c.time), value: pv / vol })
+  for (let i = 0; i < n; i++) {
+    const v = values[i]
+    if (v == null || !Number.isFinite(v)) continue
+    out.push({ time: toUtc(times[i]), value: v })
   }
   return out
 }
@@ -153,13 +143,18 @@ function createHandles(host: HTMLElement): ChartHandles {
   return { chart, candle, volume, ema9, ema21, ema50, vwap }
 }
 
-function applyData(handles: ChartHandles, candles: Candle[], overlays: {
-  ema9: boolean
-  ema21: boolean
-  ema50: boolean
-  vwap: boolean
-  volume: boolean
-}) {
+function applyData(
+  handles: ChartHandles,
+  candles: Candle[],
+  overlays: {
+    ema9: boolean
+    ema21: boolean
+    ema50: boolean
+    vwap: boolean
+    volume: boolean
+  },
+  indicators?: Indicators | null,
+) {
   handles.candle.setData(
     candles.map((c) => ({
       time: toUtc(c.time),
@@ -183,10 +178,20 @@ function applyData(handles: ChartHandles, candles: Candle[], overlays: {
       : [],
   )
 
-  handles.ema9.setData(overlays.ema9 ? emaPoints(candles, 9) : [])
-  handles.ema21.setData(overlays.ema21 ? emaPoints(candles, 21) : [])
-  handles.ema50.setData(overlays.ema50 ? emaPoints(candles, 50) : [])
-  handles.vwap.setData(overlays.vwap ? vwapPoints(candles) : [])
+  const times = indicators?.times ?? candles.map((c) => c.time)
+  handles.ema9.setData(
+    overlays.ema9 ? seriesFromBackend(times, indicators?.ema9_series) : [],
+  )
+  handles.ema21.setData(
+    overlays.ema21 ? seriesFromBackend(times, indicators?.ema21_series) : [],
+  )
+  handles.ema50.setData(
+    overlays.ema50 ? seriesFromBackend(times, indicators?.ema50_series) : [],
+  )
+  // Backend session VWAP (resets each NY regular session; gaps are omitted).
+  handles.vwap.setData(
+    overlays.vwap ? seriesFromBackend(times, indicators?.vwap_series) : [],
+  )
 
   if (candles.length > 0) {
     handles.chart.timeScale().fitContent()
@@ -217,9 +222,10 @@ export function PriceChart() {
 
       try {
         handlesRef.current = createHandles(host)
-        const candles = sanitizeCandles(useMarketStore.getState().snapshot?.candles)
+        const snap = useMarketStore.getState().snapshot
+        const candles = sanitizeCandles(snap?.candles)
         const ov = useMarketStore.getState().overlays
-        applyData(handlesRef.current, candles, ov)
+        applyData(handlesRef.current, candles, ov, snap?.indicators)
       } catch (err) {
         console.error('chart create failed', err)
         handlesRef.current = null
@@ -261,7 +267,12 @@ export function PriceChart() {
     const handles = handlesRef.current
     if (!handles) return
     try {
-      applyData(handles, sanitizeCandles(snapshot?.candles), overlays)
+      applyData(
+        handles,
+        sanitizeCandles(snapshot?.candles),
+        overlays,
+        snapshot?.indicators,
+      )
     } catch (err) {
       console.error('chart update failed', err)
     }

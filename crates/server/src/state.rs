@@ -5,6 +5,8 @@ use optiondesk_core::{AppConfig, Timeframe};
 use optiondesk_market_data::{MarketCache, MarketPoller};
 use parking_lot::RwLock;
 
+use crate::research::SharedResearch;
+
 #[derive(Clone)]
 pub struct AppState {
     pub config: Arc<AppConfig>,
@@ -14,4 +16,5 @@ pub struct AppState {
     pub ai_settings: SharedAiSettings,
     pub symbol: Arc<RwLock<String>>,
     pub timeframe: Arc<RwLock<Timeframe>>,
+    pub research: SharedResearch,
 }

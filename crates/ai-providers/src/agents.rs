@@ -135,7 +135,9 @@ impl AgentOrchestrator {
             analyzed_at: Utc::now(),
             agents,
             decision: "BLOCKED".into(), // never live-recommend without verified options
-            error: if last_err.is_some() && last_err.as_ref().map(|e| !e.is_empty()).unwrap_or(false) {
+            error: if last_err.is_some()
+                && last_err.as_ref().map(|e| !e.is_empty()).unwrap_or(false)
+            {
                 last_err
             } else {
                 None

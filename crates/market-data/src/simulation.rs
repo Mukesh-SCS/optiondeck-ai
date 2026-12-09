@@ -65,7 +65,9 @@ impl MarketDataProvider for SimulationProvider {
     async fn quote(&self, symbol: &str) -> Result<UnderlyingQuote> {
         let candles = Self::demo_candles();
         let last = candles.last().cloned().unwrap();
-        let prev = candles.get(candles.len().saturating_sub(2)).map(|c| c.close);
+        let prev = candles
+            .get(candles.len().saturating_sub(2))
+            .map(|c| c.close);
         let provenance = DataProvenance::simulated(Utc::now());
         Ok(UnderlyingQuote {
             symbol: symbol.into(),
