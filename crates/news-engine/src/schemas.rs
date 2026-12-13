@@ -82,6 +82,8 @@ pub enum ScheduledStatus {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ReleaseStatus {
     Upcoming,
+    /// Scheduled time has passed; official publication not yet verified.
+    PastScheduledUnverified,
     Released,
     Delayed,
     Unavailable,

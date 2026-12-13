@@ -5,6 +5,16 @@ target/
 # Node / Vite
 apps/web/node_modules/
 apps/web/dist/
+apps/desktop/node_modules/
+dist-release/
+desktop-build.log
+apps/desktop/src-tauri/resources/web/**
+!apps/desktop/src-tauri/resources/web/.gitkeep
+!apps/desktop/src-tauri/resources/web/index.html
+data/*.db
+data/*.db-*
+**/optiondesk.instance
+**/optiondesk.lock
 
 # Environment / secrets — never commit real credentials
 .env

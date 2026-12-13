@@ -1,0 +1,177 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Publish GitHub prerelease when build succeeds"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Build Windows NSIS
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $v = $env:GITHUB_REF_NAME.TrimStart("v")
+          } else {
+            $v = "0.2.0-beta.1"
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "git_sha=$($env:GITHUB_SHA.Substring(0,7))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "version=$v"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/desktop/src-tauri -> target
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/desktop/package-lock.json
+
+      - name: WebView2 / NSIS prerequisites
+        shell: pwsh
+        run: |
+          Write-Host "Windows runner includes WebView2 bootstrapper support via Tauri NSIS config"
+
+      - name: Install frontend deps
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Rust format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Rust tests
+        run: cargo test --workspace --locked
+
+      - name: Frontend checks
+        working-directory: apps/web
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Sync desktop resources
+        shell: pwsh
+        run: |
+          ./scripts/sync-desktop-resources.ps1
+
+      - name: Install desktop CLI deps
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build Tauri NSIS installer
+        working-directory: apps/desktop
+        env:
+          OPTIONDESK_GIT_SHA: ${{ steps.ver.outputs.git_sha }}
+          TAURI_CONFIG: src-tauri/tauri.conf.json
+        run: npm run build:nsis
+
+      - name: Locate installer
+        id: artifact
+        shell: pwsh
+        run: |
+          $bundle = Get-ChildItem -Path "apps/desktop/src-tauri/target/release/bundle/nsis" -Filter "*.exe" -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $bundle) {
+            $bundle = Get-ChildItem -Path "target/release/bundle/nsis" -Filter "*.exe" -Recurse -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          }
+          if (-not $bundle) {
+            Write-Error "NSIS installer not found — refusing to publish"
+            exit 1
+          }
+          $name = $bundle.Name
+          $dest = "dist-release"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Copy-Item $bundle.FullName "$dest/$name"
+          $hash = (Get-FileHash -Algorithm SHA256 $bundle.FullName).Hash.ToLower()
+          "OptionDesk AI Windows x64 NSIS`n$hash  $name`n" | Set-Content "$dest/SHA256SUMS.txt"
+          @"
+          # OptionDesk AI v$($env:GITHUB_REF_NAME)
+
+          Prerelease Windows installer for local SPY options research and paper trading.
+
+          ## Assets
+          - `$name` (NSIS setup)
+          - SHA256SUMS.txt
+
+          ## Notes
+          - Yahoo Finance data is delayed/unofficial — never treated as verified LIVE.
+          - Live brokerage execution is disabled.
+          - Ollama (`qwen3:4b-instruct`) is optional for AI explanations.
+          - Unsigned installer for personal beta — Windows SmartScreen may warn; do not disable Defender.
+          - This is not production-ready for real-money trading.
+
+          ## Install
+          1. Download the Setup.exe
+          2. Run the per-user NSIS installer
+          3. Launch OptionDesk AI from the Start menu
+          4. Optionally start Ollama with model `qwen3:4b-instruct`
+
+          Git SHA: ${{ steps.ver.outputs.git_sha }}
+          "@ | Set-Content "$dest/RELEASE_NOTES.md"
+          "installer=$dest/$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "installer_name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Installer: $($bundle.FullName)"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: optiondesk-windows-x64
+          path: dist-release/*
+          if-no-files-found: error
+
+      - name: Publish GitHub prerelease
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          name: OptionDesk AI v${{ steps.ver.outputs.version }}
+          prerelease: true
+          body_path: dist-release/RELEASE_NOTES.md
+          files: |
+            dist-release/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -41,7 +41,7 @@ impl Default for AiConfig {
             temperature: 0.1,
             timeout_seconds: 60,
             context_window: 8192,
-            max_concurrent_requests: 2,
+            max_concurrent_requests: 1,
             automatic_analysis: false,
             cache_ttl_seconds: 120,
         }

@@ -37,8 +37,9 @@ fn resolve_chart_timeframe(state: &AppState, q: &CandleQuery) -> Timeframe {
 }
 
 fn apply_chart_timeframe_preference(state: &AppState, tf: Timeframe) {
+    // Per-client visual preference: subscribe without forcing other clients off their TF.
     *state.timeframe.write() = tf;
-    state.poller.set_chart_timeframe(tf);
+    state.poller.subscribe_chart_timeframe(tf);
 }
 
 fn strategies_from_research(out: &PipelineOutput) -> Vec<Value> {
@@ -167,6 +168,23 @@ pub struct CandleQuery {
 pub async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
     let last = state.cache.last_successful_update();
     let err = state.cache.last_error();
+    let research = state.research.worker_health();
+    let tf_health: serde_json::Map<String, Value> = state
+        .cache
+        .tf_health_snapshot()
+        .into_iter()
+        .map(|(k, h)| {
+            (
+                k,
+                json!({
+                    "healthy": h.healthy,
+                    "last_success_at": h.last_success_at,
+                    "last_exchange_update": h.last_exchange_update,
+                    "last_error": h.last_error,
+                }),
+            )
+        })
+        .collect();
     Json(json!({
         "ok": true,
         "service": "optiondesk-ai",
@@ -175,7 +193,19 @@ pub async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
         "last_error": err,
         "live_execution_enabled": state.config.trading.live_execution_enabled,
         "strategy_timeframe": Timeframe::M5.as_str(),
-        "chart_timeframe": state.poller.chart_timeframe().as_str(),
+        "chart_timeframe_default": state.poller.chart_timeframe().as_str(),
+        "m5_poll_interval_ms": state.poller.last_m5_interval_ms(),
+        "poll_target_seconds": state.config.market_data.poll_interval_seconds,
+        "provider_tf_health": tf_health,
+        "research_worker": {
+            "running": research.running,
+            "last_candle_eval_at": research.last_candle_eval_at,
+            "last_lifecycle_heartbeat_at": research.last_lifecycle_heartbeat_at,
+            "last_setup_bar": research.last_setup_bar,
+            "lag_recoveries": research.lag_recoveries,
+            "persistence_degraded": research.persistence_degraded,
+        },
+        "note": "Yahoo Finance is delayed/unofficial — never classified as verified LIVE",
     }))
 }
 
@@ -467,6 +497,20 @@ pub async fn ai_test_inference(State(state): State<AppState>) -> Json<serde_json
         numerical_evidence: vec![rsi_evidence(None, None)],
         contradicting_facts: vec![],
         missing_confirmation: vec![],
+        evidence_snapshot_id: "test-connection".into(),
+        completed_candle_timestamp: None,
+        canonical_strategy_timeframe: "5m".into(),
+        system_instructions: "Connection test only".into(),
+        skill_guidance: String::new(),
+        technical_evidence: vec![],
+        news_evidence: vec![],
+        economic_evidence: vec![],
+        risk_evidence: vec![],
+        news_feed_note: "Connection test — no news feed".into(),
+        triggers: optiondesk_ai_providers::AgentTriggerFlags {
+            technical: true,
+            ..Default::default()
+        },
     };
     match state
         .ai
@@ -498,11 +542,11 @@ pub async fn ai_test_inference(State(state): State<AppState>) -> Json<serde_json
 
 pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value> {
     let symbol = state.symbol.read().clone();
-    let chart_tf = state.poller.chart_timeframe();
-    let Some(snap) = state.cache.get(&symbol, chart_tf) else {
+    // Canonical AI context always uses M5 strategy feed — never the visual chart TF.
+    let Some(snap) = state.cache.get(&symbol, Timeframe::M5) else {
         return Json(json!({
             "ok": false,
-            "error": "No validated chart market snapshot available",
+            "error": "No validated canonical 5m market snapshot available",
             "decision": "BLOCKED"
         }));
     };
@@ -522,6 +566,102 @@ pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value
         .ollama_instructions("supervisor")
         .unwrap_or_default();
     let ind = compute_snapshot(&snap.candles.candles);
+    let analysis_ts = Utc::now();
+    let news_items = state
+        .news
+        .store()
+        .list_news(15, 0.15)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|n| n.first_observed_at <= analysis_ts)
+        .collect::<Vec<_>>();
+    let econ = state
+        .news
+        .store()
+        .upcoming_events(analysis_ts, 15)
+        .unwrap_or_default();
+
+    let news_evidence: Vec<optiondesk_ai_providers::NewsEvidenceItem> = news_items
+        .iter()
+        .map(|n| optiondesk_ai_providers::NewsEvidenceItem {
+            news_id: n.news_id.clone(),
+            publisher: n.publisher.clone(),
+            headline: n.headline.clone(),
+            source_url: n.source_url.clone(),
+            published_at: n.published_at,
+            first_observed_at: Some(n.first_observed_at),
+            spy_relevance_score: n.spy_relevance_score,
+        })
+        .collect();
+    let news_feed_note = if news_evidence.is_empty() {
+        "No validated news rows in SQLite at analysis timestamp — absence is not proof that no important events occurred".into()
+    } else {
+        format!(
+            "{} validated news item(s) available at analysis timestamp",
+            news_evidence.len()
+        )
+    };
+    let economic_evidence: Vec<optiondesk_ai_providers::EconomicEvidenceItem> = econ
+        .iter()
+        .map(|e| optiondesk_ai_providers::EconomicEvidenceItem {
+            event_id: e.event_id.clone(),
+            name: e.name.clone(),
+            scheduled_at: e.scheduled_at,
+            release_status: format!("{:?}", e.release_status),
+            scheduled_status: format!("{:?}", e.scheduled_status),
+            official_url: e.official_url.clone(),
+            relevance: e.relevance.clone(),
+        })
+        .collect();
+
+    let completed_candle = snap
+        .candles
+        .candles
+        .iter()
+        .rev()
+        .find(|c| !c.incomplete)
+        .map(|c| c.time);
+    let evidence_snapshot_id = {
+        use sha2::{Digest, Sha256};
+        let raw = format!(
+            "{}|{}|{:?}|{:?}|{}",
+            symbol,
+            Timeframe::M5.as_str(),
+            completed_candle,
+            snap.provenance.exchange_timestamp,
+            analysis_ts.timestamp()
+        );
+        hex::encode(Sha256::digest(raw.as_bytes()))[..24].to_string()
+    };
+
+    let risk_evidence = {
+        let mut v = vec![
+            format!("data_state={}", snap.provenance.state.as_str()),
+            "live_options_recommendation=BLOCKED".into(),
+        ];
+        if let Some(d) = decision {
+            v.push(format!(
+                "eligibility={} directional={:?}",
+                d.live_options_eligibility, d.directional_state
+            ));
+            if let Some(c) = &d.conflict_explanation {
+                v.push(format!("conflict={c}"));
+            }
+        }
+        v.extend(snap.provenance.warnings.iter().cloned());
+        v
+    };
+
+    let technical_evidence = research
+        .as_ref()
+        .map(|o| {
+            o.scan
+                .hits
+                .iter()
+                .flat_map(|h| h.supporting_evidence.iter().map(|e| e.text.clone()))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
 
     let deterministic = json!({
         "decision": decision,
@@ -530,12 +670,15 @@ pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value
         "plans": research.as_ref().map(|o| &o.plans),
         "scan_hits": research.as_ref().map(|o| &o.scan.hits),
         "setup_bar_minutes": research.as_ref().map(|o| o.setup_bar_minutes).unwrap_or(CANONICAL_SETUP_MINUTES),
+        "evidence_snapshot_id": evidence_snapshot_id,
+        "canonical_strategy_timeframe": Timeframe::M5.as_str(),
+        "completed_candle_timestamp": completed_candle,
         "live_recommendation": false,
     });
 
     let ctx = MarketContextPayload {
         symbol: snap.symbol.clone(),
-        timeframe: snap.timeframe.clone(),
+        timeframe: Timeframe::M5.as_str().into(),
         price: snap.quote.price,
         change_percent: snap.quote.change_percent,
         data_state: snap.provenance.state.as_str().into(),
@@ -555,19 +698,10 @@ pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value
                     .collect()
             })
             .unwrap_or_default(),
-        news_headlines: vec![
-            "Explain deterministic Rust results only. Do not invent entries or approve trades."
-                .into(),
-            skill_hint.chars().take(1200).collect(),
-            decision
-                .map(|d| {
-                    format!(
-                        "directional_state={:?} eligibility={} conflict={:?}",
-                        d.directional_state, d.live_options_eligibility, d.conflict_explanation
-                    )
-                })
-                .unwrap_or_else(|| "no research snapshot — explain chart indicators only".into()),
-        ],
+        news_headlines: news_evidence
+            .iter()
+            .map(|n| format!("[{}] {} ({})", n.publisher, n.headline, n.source_url))
+            .collect(),
         provenance_warnings: snap.provenance.warnings.clone(),
         data_timestamp: snap.provenance.exchange_timestamp,
         numerical_evidence: vec![rsi_evidence(ind.rsi14, snap.provenance.exchange_timestamp)],
@@ -582,6 +716,25 @@ pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value
         missing_confirmation: decision
             .map(|d| d.missing_requirements.clone())
             .unwrap_or_default(),
+        evidence_snapshot_id: evidence_snapshot_id.clone(),
+        completed_candle_timestamp: completed_candle,
+        canonical_strategy_timeframe: Timeframe::M5.as_str().into(),
+        system_instructions:
+            "Explain deterministic Rust results only. Do not invent entries or approve trades."
+                .into(),
+        skill_guidance: skill_hint.chars().take(1200).collect(),
+        technical_evidence,
+        news_evidence,
+        economic_evidence,
+        risk_evidence,
+        news_feed_note,
+        triggers: optiondesk_ai_providers::AgentTriggerFlags {
+            technical: true,
+            news: true,
+            macro_agent: true,
+            risk: true,
+            supervisor: true,
+        },
     };
 
     let bundle = state.ai.analyze(ctx).await;
@@ -590,7 +743,7 @@ pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value
         obj.insert("deterministic".into(), deterministic);
         obj.insert(
             "note".into(),
-            json!("Ollama explains Rust results; quantitative engine does not wait on AI"),
+            json!("Canonical 5m evidence only; Ollama explains Rust results; chart TF does not change AI context"),
         );
         if decision.is_none() {
             obj.insert(
@@ -769,19 +922,25 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
     let mut research_rx = state.research.subscribe();
 
     let symbol = state.symbol.read().clone();
-    let chart_tf = state.poller.chart_timeframe();
-    if let Ok(snap) = cached_or_refresh_chart(&state, &symbol, chart_tf).await {
-        let research = research_snapshot(&state);
-        let payload = json!({
-            "type": "market.snapshot",
-            "payload": {
-                "snapshot": pack_market_snapshot_json(&snap, research.as_ref()),
-                "indicators": compute_snapshot(&snap.candles.candles),
-                "decision": research.as_ref().map(canonical_decision_json),
+    // Per-connection chart TF — independent of other browser clients.
+    let client_tf = std::sync::Arc::new(parking_lot::RwLock::new(state.poller.chart_timeframe()));
+    {
+        let tf = *client_tf.read();
+        state.poller.subscribe_chart_timeframe(tf);
+        if let Ok(snap) = cached_or_refresh_chart(&state, &symbol, tf).await {
+            let research = research_snapshot(&state);
+            let payload = json!({
+                "type": "market.snapshot",
+                "payload": {
+                    "snapshot": pack_market_snapshot_json(&snap, research.as_ref()),
+                    "indicators": compute_snapshot(&snap.candles.candles),
+                    "decision": research.as_ref().map(canonical_decision_json),
+                }
+            });
+            if !send_ws_text(&mut sender, payload).await {
+                state.poller.unsubscribe_chart_timeframe(tf);
+                return;
             }
-        });
-        if !send_ws_text(&mut sender, payload).await {
-            return;
         }
     }
 
@@ -791,6 +950,7 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
             "payload": out,
         });
         if !send_ws_text(&mut sender, payload).await {
+            state.poller.unsubscribe_chart_timeframe(*client_tf.read());
             return;
         }
     }
@@ -802,11 +962,13 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
             "payload": ev.payload,
         });
         if !send_ws_text(&mut sender, payload).await {
+            state.poller.unsubscribe_chart_timeframe(*client_tf.read());
             return;
         }
     }
 
     let state_send = state.clone();
+    let client_tf_send = client_tf.clone();
     let send_task = tokio::spawn(async move {
         let mut sender = sender;
         loop {
@@ -816,10 +978,22 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
                         Ok(ev) => {
                             let msg = match &ev {
                                 MarketEvent::Snapshot(snap) => {
-                                    let chart_tf = state_send.poller.chart_timeframe();
+                                    let chart_tf = *client_tf_send.read();
                                     let sym = state_send.symbol.read().clone();
                                     if snap.symbol != sym || snap.timeframe != chart_tf.as_str() {
-                                        serde_json::to_string(&ev).ok()
+                                        // Other TF updates — forward raw status only (not chart replace)
+                                        if snap.timeframe == Timeframe::M5.as_str() {
+                                            serde_json::to_string(&json!({
+                                                "type": "strategy.feed",
+                                                "payload": {
+                                                    "timeframe": snap.timeframe,
+                                                    "provenance": snap.provenance,
+                                                    "quote": snap.quote,
+                                                }
+                                            })).ok()
+                                        } else {
+                                            None
+                                        }
                                     } else {
                                         let research = research_snapshot(&state_send);
                                         serde_json::to_string(&json!({
@@ -878,7 +1052,12 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
                         .and_then(|x| x.as_str())
                         .and_then(|s| Timeframe::from_str(s).ok())
                     {
-                        apply_chart_timeframe_preference(&state, tf);
+                        let prev = *client_tf.read();
+                        if prev != tf {
+                            state.poller.unsubscribe_chart_timeframe(prev);
+                            *client_tf.write() = tf;
+                            apply_chart_timeframe_preference(&state, tf);
+                        }
                         if let Err(e) = state.poller.refresh_chart(tf).await {
                             warn!(error = %e, "refresh_chart after timeframe change failed");
                         }
@@ -887,5 +1066,6 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
             }
         }
     }
+    state.poller.unsubscribe_chart_timeframe(*client_tf.read());
     send_task.abort();
 }

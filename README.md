@@ -1,52 +1,72 @@
 # OptionDesk AI
 
-Local-first SPY options **research** terminal. Rust/Axum backend + React trading chart.
+Local-first SPY options **research** terminal. Rust/Axum backend + React trading chart + optional Windows desktop (Tauri 2).
 
 **Not financial advice. No automated brokerage orders. Live options recommendations stay blocked without verified contract quotes.**
+
+Version: **0.2.0-beta.1** (Monday market-testing prerelease target).
+
+## Download (Windows)
+
+GitHub Releases (prerelease): use the Actions-built NSIS installer when published.
+
+- [Releases](https://github.com/Mukesh-SCS/optiondeck-ai/releases) (publish via `release-windows.yml` / `v*` tags)
+- CI: `.github/workflows/ci.yml` · Windows release: `.github/workflows/release-windows.yml`
+
+Requirements for the installer: Windows 11 x64, WebView2. **No Rust / Node / VS Code at runtime.**
+
+Optional: [Ollama](https://ollama.com) + `qwen3:4b-instruct` for AI explanations.
+
+See [docs/WINDOWS_INSTALLATION.md](docs/WINDOWS_INSTALLATION.md).
 
 ## What works now
 
 - Yahoo Finance historical/latest SPY OHLCV (API-key-free, typically delayed)
 - Backend-owned polling + in-memory cache (browsers never hit Yahoo)
+- Dynamic cache freshness + research lifecycle heartbeat + per-client chart timeframes
 - WebSocket `market.snapshot` updates with reconnect + revision gating
 - Professional trading terminal (resizable layout, market bar, decision workspace)
 - TradingView Lightweight Charts 5.3 — incremental updates, RSI/MACD panes, markers, plan levels
 - Chart timeframe independent of canonical **5m** strategy feed
 - EMA 9/21/50, SMA 200, session VWAP, Bollinger, OR/session levels from **Rust** series
 - Deterministic research setups, immutable plans, SQLite signal history, risk guardian
-- Trader Skill workflow inspector + structured Ollama explanations
-- In-app alerts + local workspace persistence (drawings, overlays, pane sizes)
-- Market news ingestion (Fed RSS + Yahoo SPY), economic calendar seed, News + AI Intelligence pages
-- Numerical AI grounding (rejects false indicator comparisons); multi-agent role skills
-- Honest data states: `DELAYED` / `STALE` / `HISTORICAL` / `UNAVAILABLE` / `SIMULATED` (never silent synthetic fallback)
+- Multi-agent Ollama roles (technical / news / macro / risk / supervisor) with real news evidence
+- Honest data states: `DELAYED` / `STALE` / `HISTORICAL` / `UNAVAILABLE` / `SIMULATED`
+- Tauri 2 desktop shell with managed localhost backend
 
-## Prerequisites (Windows / PowerShell)
+## Development setup
 
 1. [Rust](https://rustup.rs)
 2. [Node.js 20+](https://nodejs.org)
-3. [Ollama](https://ollama.com) with `qwen3:4b-instruct` (already sufficient)
+3. Optional [Ollama](https://ollama.com) with `qwen3:4b-instruct`
 
-## Run
+### Browser workflow
 
 ```powershell
-# Terminal 1 — API + poller
-cargo run -p optiondesk-server
-
-# Terminal 2 — UI (dev)
-cd apps\web
-npm install
-npm run dev
+.\scripts\preflight.ps1
+.\scripts\start-market-test.ps1
+# or:
+cargo run -p optiondesk-server --bin optiondesk-ai
+cd apps\web; npm install; npm run dev
 ```
 
-Open http://127.0.0.1:5173 (proxies API/WS to :8080).
+### Desktop workflow
 
-Or serve the built UI from the Rust server after `npm run build` in `apps/web` (static files from `apps/web/dist`).
+```powershell
+.\scripts\run-desktop-dev.ps1
+.\scripts\build-desktop.ps1
+.\scripts\verify-desktop-release.ps1
+```
 
 ## Tests
 
 ```powershell
-cargo test --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo build --workspace --locked
 cd apps\web
+npm ci
 npm run typecheck
 npm run lint
 npm test
@@ -56,23 +76,14 @@ npm run build
 ## Configuration
 
 - `configs/default.toml` — market poll interval, AI defaults, bind address
-- `data/ai_settings.json` — runtime AI settings (model switch without restart)
-- `.env.example` — optional keys for future OpenAI/Gemini/authenticated feeds
+- AppData / `data/ai_settings.json` — runtime AI settings
+- `.env.example` — optional keys for future authenticated feeds (not required)
 
 Set `MARKET_DATA_MODE=simulated` only for explicit fixture mode (never the default).
 
 ## Docs
 
-- `docs/IMPLEMENTATION_PLAN.md`
-- `docs/PROGRESS.md`
-- `docs/M2C_TRADING_TERMINAL.md`
-- `docs/M2D_MARKET_INTELLIGENCE.md`
-- `docs/NEWS_PROVIDERS.md`
-- `docs/ECONOMIC_CALENDAR.md`
-- `docs/AGENT_ORCHESTRATION.md`
-- `docs/AI_MODEL_BENCHMARK.md`
-- `docs/FRONTEND_ARCHITECTURE.md`
-- `docs/CHART_FEATURES.md`
-- `docs/UI_TEST_REPORT.md`
-- `docs/VALIDATION_REPORT.md`
-- `docs/UPSTREAM_INTEGRATION.md`
+- `docs/DESKTOP_BUILD.md` / `docs/WINDOWS_INSTALLATION.md` / `docs/GITHUB_ACTIONS.md` / `docs/RELEASE_CHECKLIST.md`
+- `docs/MONDAY_RELEASE.md` / `docs/PREFLIGHT_CHECKLIST.md` / `docs/FORWARD_TEST_PROTOCOL.md`
+- `docs/PROGRESS.md` / `docs/VALIDATION_REPORT.md`
+- `docs/M2C_TRADING_TERMINAL.md` / `docs/M2D_MARKET_INTELLIGENCE.md`

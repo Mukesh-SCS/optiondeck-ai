@@ -1,9 +1,10 @@
-//! Central research worker: one evaluation per market update; GET is read-only.
+//! Central research worker: new-candle evaluation + clock-driven lifecycle heartbeat.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use chrono::Utc;
 use optiondesk_core::{Candle, DataState, MarketSession, Timeframe};
@@ -14,12 +15,23 @@ use optiondesk_skill_engine::{
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 use tokio::sync::broadcast;
+use tokio::sync::broadcast::error::RecvError;
 use tracing::{info, warn};
 
 #[derive(Debug, Clone)]
 pub struct ResearchEvent {
     pub seq: u64,
     pub payload: Value,
+}
+
+#[derive(Debug, Clone)]
+pub struct ResearchWorkerHealth {
+    pub running: bool,
+    pub last_candle_eval_at: Option<chrono::DateTime<Utc>>,
+    pub last_lifecycle_heartbeat_at: Option<chrono::DateTime<Utc>>,
+    pub last_setup_bar: Option<i64>,
+    pub lag_recoveries: u64,
+    pub persistence_degraded: Option<String>,
 }
 
 pub struct ResearchEngine {
@@ -29,9 +41,13 @@ pub struct ResearchEngine {
     event_log: Mutex<VecDeque<ResearchEvent>>,
     seq: AtomicU64,
     tx: broadcast::Sender<ResearchEvent>,
-    /// Last finalized setup bar open time evaluated (dedupe identical updates).
+    /// Last finalized setup bar open time that triggered a **full** strategy rescan.
     last_setup_bar: Mutex<Option<i64>>,
     persistence_degraded: Mutex<Option<String>>,
+    worker_running: AtomicBool,
+    last_candle_eval_at: Mutex<Option<chrono::DateTime<Utc>>>,
+    last_lifecycle_heartbeat_at: Mutex<Option<chrono::DateTime<Utc>>>,
+    lag_recoveries: AtomicU64,
 }
 
 const EVENT_LOG_CAP: usize = 512;
@@ -52,6 +68,10 @@ impl ResearchEngine {
             tx,
             last_setup_bar: Mutex::new(None),
             persistence_degraded: Mutex::new(None),
+            worker_running: AtomicBool::new(false),
+            last_candle_eval_at: Mutex::new(None),
+            last_lifecycle_heartbeat_at: Mutex::new(None),
+            lag_recoveries: AtomicU64::new(0),
         })
     }
 
@@ -67,6 +87,17 @@ impl ResearchEngine {
         self.persistence_degraded.lock().clone()
     }
 
+    pub fn worker_health(&self) -> ResearchWorkerHealth {
+        ResearchWorkerHealth {
+            running: self.worker_running.load(Ordering::SeqCst),
+            last_candle_eval_at: *self.last_candle_eval_at.lock(),
+            last_lifecycle_heartbeat_at: *self.last_lifecycle_heartbeat_at.lock(),
+            last_setup_bar: *self.last_setup_bar.lock(),
+            lag_recoveries: self.lag_recoveries.load(Ordering::SeqCst),
+            persistence_degraded: self.persistence_status(),
+        }
+    }
+
     pub fn events_since(&self, after_seq: u64) -> Vec<ResearchEvent> {
         self.event_log
             .lock()
@@ -76,7 +107,6 @@ impl ResearchEngine {
             .collect()
     }
 
-    /// Evaluate using canonical 5m setup candles. Chart TF must not be passed as bar_minutes.
     #[allow(clippy::too_many_arguments)]
     pub fn evaluate_canonical(
         &self,
@@ -114,7 +144,7 @@ impl ResearchEngine {
         out
     }
 
-    /// Process a strategy market update once. Skips if same completed setup bar already handled.
+    /// Full strategy evaluation when a new completed setup bar appears.
     #[allow(clippy::too_many_arguments)]
     pub fn on_setup_feed_update(
         &self,
@@ -131,7 +161,6 @@ impl ResearchEngine {
             None => EvaluationClocks::live(None),
         };
 
-        // Dedupe on last completed setup bar open
         let completed_marker = setup_candles
             .iter()
             .rev()
@@ -147,7 +176,7 @@ impl ResearchEngine {
         if let Some(marker) = completed_marker {
             let mut last = self.last_setup_bar.lock();
             if *last == Some(marker) {
-                // Identical finalized bar — still allow reconcile? Skip full rescan publish
+                // Same bar — do not duplicate strategy scan; lifecycle uses heartbeat.
                 return self.snapshot();
             }
             *last = Some(marker);
@@ -162,8 +191,36 @@ impl ResearchEngine {
             quote_age_secs,
             clocks,
         );
+        *self.last_candle_eval_at.lock() = Some(Utc::now());
         self.publish_from_output(&out);
         Some(out)
+    }
+
+    /// Clock-driven lifecycle / risk reevaluation without requiring a new candle.
+    /// Does not advance `last_setup_bar`, so subsequent new bars still trigger full scans.
+    #[allow(clippy::too_many_arguments)]
+    pub fn lifecycle_heartbeat(
+        &self,
+        symbol: &str,
+        setup_candles: &[Candle],
+        optional_m1: Option<Vec<Candle>>,
+        data_state: DataState,
+        session: MarketSession,
+        quote_age_secs: Option<i64>,
+    ) -> PipelineOutput {
+        let clocks = EvaluationClocks::live(None);
+        let out = self.evaluate_canonical(
+            symbol,
+            setup_candles,
+            optional_m1,
+            data_state,
+            session,
+            quote_age_secs,
+            clocks,
+        );
+        *self.last_lifecycle_heartbeat_at.lock() = Some(Utc::now());
+        self.publish_from_output(&out);
+        out
     }
 
     fn publish(&self, payload: Value) {
@@ -235,42 +292,169 @@ impl ResearchEngine {
 
 pub type SharedResearch = Arc<ResearchEngine>;
 
-/// Spawn worker: listen to market events, evaluate strategy feed once, broadcast research.
+fn quote_age_exchange_only(snap: &optiondesk_market_data::MarketSnapshot) -> Option<i64> {
+    // Never substitute retrieval timestamp for missing exchange quote time (live eligibility).
+    snap.quote
+        .exchange_timestamp
+        .or(snap.provenance.exchange_timestamp)
+        .map(|t| (Utc::now() - t).num_seconds())
+}
+
+fn evaluate_from_cache(
+    research: &ResearchEngine,
+    cache: &optiondesk_market_data::MarketCache,
+    symbol: &str,
+    full_scan: bool,
+) {
+    let Some(snap) = cache.get(symbol, Timeframe::M5) else {
+        return;
+    };
+    let m1 = cache.get(symbol, Timeframe::M1).map(|s| s.candles.candles);
+    let quote_age = quote_age_exchange_only(&snap);
+    if full_scan {
+        let _ = research.on_setup_feed_update(
+            symbol,
+            &snap.candles.candles,
+            m1,
+            snap.provenance.state,
+            snap.status.session,
+            quote_age,
+            None,
+        );
+    } else {
+        let _ = research.lifecycle_heartbeat(
+            symbol,
+            &snap.candles.candles,
+            m1,
+            snap.provenance.state,
+            snap.status.session,
+            quote_age,
+        );
+    }
+}
+
+/// Spawn worker: market-driven candle eval + periodic lifecycle/risk heartbeat.
+/// Lagged receivers resync from cache instead of terminating.
 pub fn spawn_research_worker(
     research: SharedResearch,
     cache: Arc<optiondesk_market_data::MarketCache>,
     mut market_rx: broadcast::Receiver<optiondesk_market_data::MarketEvent>,
     symbol: String,
 ) {
+    research.worker_running.store(true, Ordering::SeqCst);
     tokio::spawn(async move {
         info!(
-            "research worker started (canonical {}m)",
+            "research worker started (canonical {}m + lifecycle heartbeat)",
             CANONICAL_SETUP_MINUTES
         );
-        while let Ok(ev) = market_rx.recv().await {
-            use optiondesk_market_data::MarketEvent;
-            let MarketEvent::Snapshot(snap) = ev else {
-                continue;
-            };
-            // Only drive strategy from M5 cache entries
-            if snap.timeframe != Timeframe::M5.as_str() {
-                continue;
+        let mut heartbeat = tokio::time::interval(Duration::from_secs(30));
+        heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        loop {
+            tokio::select! {
+                _ = heartbeat.tick() => {
+                    evaluate_from_cache(&research, &cache, &symbol, false);
+                }
+                recv = market_rx.recv() => {
+                    match recv {
+                        Ok(ev) => {
+                            use optiondesk_market_data::MarketEvent;
+                            match ev {
+                                MarketEvent::Snapshot(snap) => {
+                                    if snap.timeframe != Timeframe::M5.as_str() {
+                                        continue;
+                                    }
+                                    let m1 = cache.get(&symbol, Timeframe::M1).map(|s| s.candles.candles);
+                                    let quote_age = quote_age_exchange_only(&snap);
+                                    let _ = research.on_setup_feed_update(
+                                        &symbol,
+                                        &snap.candles.candles,
+                                        m1,
+                                        snap.provenance.state,
+                                        snap.status.session,
+                                        quote_age,
+                                        None,
+                                    );
+                                }
+                                MarketEvent::ProviderStatus { healthy, message, .. } => {
+                                    info!(healthy, %message, "research worker saw provider status");
+                                    // Reevaluate risk/freshness without requiring a new candle
+                                    evaluate_from_cache(&research, &cache, &symbol, false);
+                                }
+                                _ => {}
+                            }
+                        }
+                        Err(RecvError::Lagged(n)) => {
+                            warn!(skipped = n, "research worker lagged — resync from cache");
+                            research.lag_recoveries.fetch_add(1, Ordering::SeqCst);
+                            evaluate_from_cache(&research, &cache, &symbol, true);
+                        }
+                        Err(RecvError::Closed) => {
+                            warn!("research market channel closed — stopping worker");
+                            research.worker_running.store(false, Ordering::SeqCst);
+                            break;
+                        }
+                    }
+                }
             }
-            let m1 = cache.get(&symbol, Timeframe::M1).map(|s| s.candles.candles);
-            let quote_age = snap
-                .quote
-                .exchange_timestamp
-                .or(Some(snap.provenance.retrieved_at))
-                .map(|t| (Utc::now() - t).num_seconds());
-            let _ = research.on_setup_feed_update(
-                &symbol,
-                &snap.candles.candles,
-                m1,
-                snap.provenance.state,
-                snap.status.session,
-                quote_age,
-                None,
-            );
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use optiondesk_core::Candle;
+
+    #[test]
+    fn same_bar_skips_duplicate_full_scan_marker() {
+        let dir = tempfile::tempdir().unwrap();
+        let skills = PathBuf::from("skills");
+        if !skills.exists() {
+            return; // skip if cwd wrong in unit isolation
+        }
+        let eng = ResearchEngine::new(skills, dir.path().join("t.db")).unwrap();
+        let now = Utc::now().timestamp();
+        let candles: Vec<Candle> = (0..40)
+            .map(|i| Candle {
+                time: now - (40 - i) * 300,
+                open: 100.0,
+                high: 101.0,
+                low: 99.0,
+                close: 100.5,
+                volume: Some(1.0),
+                incomplete: false,
+            })
+            .collect();
+        let _ = eng.on_setup_feed_update(
+            "SPY",
+            &candles,
+            None,
+            DataState::Delayed,
+            MarketSession::Closed,
+            Some(10_000),
+            None,
+        );
+        let bar = *eng.last_setup_bar.lock();
+        let _ = eng.on_setup_feed_update(
+            "SPY",
+            &candles,
+            None,
+            DataState::Delayed,
+            MarketSession::Closed,
+            Some(10_000),
+            None,
+        );
+        assert_eq!(*eng.last_setup_bar.lock(), bar);
+        // Heartbeat still allowed
+        let _ = eng.lifecycle_heartbeat(
+            "SPY",
+            &candles,
+            None,
+            DataState::Stale,
+            MarketSession::Closed,
+            Some(20_000),
+        );
+        assert!(eng.last_lifecycle_heartbeat_at.lock().is_some());
+    }
 }

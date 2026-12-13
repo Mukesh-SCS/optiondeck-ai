@@ -47,15 +47,19 @@ pub fn seed_known_fomc_2025_2026(now: DateTime<Utc>) -> Vec<EconomicEvent> {
                 actual_released_at: None,
                 category: EventCategory::MonetaryPolicy,
                 scheduled_status: ScheduledStatus::Scheduled,
+                // Past scheduled time ≠ verified release. Do not mark Released without
+                // confirming an official Fed publication timestamp.
                 release_status: if scheduled <= now {
-                    ReleaseStatus::Released
+                    ReleaseStatus::PastScheduledUnverified
                 } else {
                     ReleaseStatus::Upcoming
                 },
                 actual_value: None,
                 previous_value: None,
                 consensus_value: None, // never invent
-                revision_note: None,
+                revision_note: Some(
+                    "Seeded from official FOMC calendar dates; release not auto-verified".into(),
+                ),
                 relevance: "HIGH".into(),
                 source_provenance: "federalreserve.gov/monetarypolicy/fomccalendars.htm".into(),
             })

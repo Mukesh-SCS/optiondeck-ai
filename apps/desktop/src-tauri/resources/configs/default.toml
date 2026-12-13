@@ -1,0 +1,29 @@
+[ai]
+enabled = true
+provider = "ollama"
+model = "qwen3:4b-instruct"
+embedding_model = "embeddinggemma:latest"
+base_url = "http://127.0.0.1:11434"
+temperature = 0.1
+timeout_seconds = 60
+context_window = 8192
+max_concurrent_requests = 1
+automatic_analysis = false
+cache_ttl_seconds = 120
+
+[market_data]
+provider = "yahoo"
+symbol = "SPY"
+poll_interval_seconds = 60
+default_timeframe = "5m"
+request_timeout_seconds = 20
+stale_after_seconds = 900.0
+mode = "live_provider"
+
+[trading]
+mode = "research"
+live_execution_enabled = false
+
+[server]
+bind = "127.0.0.1:8080"
+cors_origin = "http://127.0.0.1:5173"

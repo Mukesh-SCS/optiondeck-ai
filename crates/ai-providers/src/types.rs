@@ -121,8 +121,41 @@ pub struct AnalysisBundle {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NewsEvidenceItem {
+    pub news_id: String,
+    pub publisher: String,
+    pub headline: String,
+    pub source_url: String,
+    pub published_at: Option<DateTime<Utc>>,
+    pub first_observed_at: Option<DateTime<Utc>>,
+    pub spy_relevance_score: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EconomicEvidenceItem {
+    pub event_id: String,
+    pub name: String,
+    pub scheduled_at: DateTime<Utc>,
+    pub release_status: String,
+    pub scheduled_status: String,
+    pub official_url: String,
+    pub relevance: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AgentTriggerFlags {
+    pub technical: bool,
+    pub news: bool,
+    #[serde(rename = "macro")]
+    pub macro_agent: bool,
+    pub risk: bool,
+    pub supervisor: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MarketContextPayload {
     pub symbol: String,
+    /// Canonical strategy timeframe (always 5m for research/AI) — not the visual chart TF.
     pub timeframe: String,
     pub price: Option<f64>,
     pub change_percent: Option<f64>,
@@ -134,6 +167,7 @@ pub struct MarketContextPayload {
     pub vwap: Option<f64>,
     pub regime: Option<String>,
     pub signals: Vec<String>,
+    /// Compact headline strings for prompts (derived from news_evidence).
     pub news_headlines: Vec<String>,
     pub provenance_warnings: Vec<String>,
     pub data_timestamp: Option<DateTime<Utc>>,
@@ -144,4 +178,27 @@ pub struct MarketContextPayload {
     pub contradicting_facts: Vec<String>,
     #[serde(default)]
     pub missing_confirmation: Vec<String>,
+    /// Immutable evidence snapshot id for this analysis request.
+    #[serde(default)]
+    pub evidence_snapshot_id: String,
+    #[serde(default)]
+    pub completed_candle_timestamp: Option<i64>,
+    #[serde(default)]
+    pub canonical_strategy_timeframe: String,
+    #[serde(default)]
+    pub system_instructions: String,
+    #[serde(default)]
+    pub skill_guidance: String,
+    #[serde(default)]
+    pub technical_evidence: Vec<String>,
+    #[serde(default)]
+    pub news_evidence: Vec<NewsEvidenceItem>,
+    #[serde(default)]
+    pub economic_evidence: Vec<EconomicEvidenceItem>,
+    #[serde(default)]
+    pub risk_evidence: Vec<String>,
+    #[serde(default)]
+    pub news_feed_note: String,
+    #[serde(default)]
+    pub triggers: AgentTriggerFlags,
 }

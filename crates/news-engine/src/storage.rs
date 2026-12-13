@@ -376,6 +376,9 @@ fn parse_rel_status(s: &str) -> ReleaseStatus {
         "Released" => ReleaseStatus::Released,
         "Delayed" => ReleaseStatus::Delayed,
         "Unavailable" => ReleaseStatus::Unavailable,
+        "PastScheduledUnverified" | "PAST_SCHEDULED_UNVERIFIED" => {
+            ReleaseStatus::PastScheduledUnverified
+        }
         _ => ReleaseStatus::Upcoming,
     }
 }
