@@ -2580,7 +2580,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "optiondesk-ai-providers"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2600,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-companion-engine"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "chrono",
  "parking_lot",
@@ -2614,7 +2614,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-core"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2625,7 +2625,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-desktop"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "optiondesk-server",
  "parking_lot",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-indicators"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2652,7 +2652,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-market-data"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2669,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-news-engine"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2691,7 +2691,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-server"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "async-trait",
  "axum",
@@ -2728,7 +2728,7 @@ dependencies = [
 
 [[package]]
 name = "optiondesk-skill-engine"
-version = "0.2.0-beta.2"
+version = "0.2.0-beta.3"
 dependencies = [
  "chrono",
  "chrono-tz",
