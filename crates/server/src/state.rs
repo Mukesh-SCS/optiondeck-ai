@@ -3,6 +3,7 @@ use std::sync::Arc;
 use optiondesk_ai_providers::{AgentOrchestrator, SharedAiSettings};
 use optiondesk_core::{AppConfig, Timeframe};
 use optiondesk_market_data::{MarketCache, MarketPoller};
+use optiondesk_news_engine::NewsIngestor;
 use parking_lot::RwLock;
 
 use crate::research::SharedResearch;
@@ -17,4 +18,5 @@ pub struct AppState {
     pub symbol: Arc<RwLock<String>>,
     pub timeframe: Arc<RwLock<Timeframe>>,
     pub research: SharedResearch,
+    pub news: Arc<NewsIngestor>,
 }

@@ -5,69 +5,27 @@
 | Phase / WP | Name | Status |
 |------------|------|--------|
 | M1 | Dynamic market data + chart terminal | Complete |
-| M2-A | Critical quantitative fixes | **Complete** |
-| M2-B | Native Trader Skill workflow | **Complete** |
-| M2-C | Dashboard upgrades | Partial (backend series on chart) |
-| M2-D | News + AI orchestration | Not started |
+| M2-A | Critical quantitative fixes | Complete |
+| M2-B | Native Trader Skill workflow | Complete |
+| M2-B.1 | Trading engine reliability | Complete |
+| M2-C | Professional interactive trading terminal | Complete |
+| M2-D | News + economic calendar + multi-agent intelligence | **Core complete** (see deferred) |
 | M2-E | Time Machine | Not started |
 
-## M2-B baseline (before changes)
+## M2-D highlights
 
-- `cargo test --workspace` — PASS (M2-A suite)
+- `optiondesk-news-engine`: Fed RSS, Yahoo SPY RSS, normalize/dedupe, SQLite, SPY relevance
+- FOMC calendar seed + ICS parser; consensus never invented
+- Numerical grounding rejects false RSI-above-50 claims
+- Decision fixes: STALE ≠ outage; expired setups not shown as confirmed; MTF UI mapped
+- Market News + AI Intelligence pages
+- Skills: trader-news, technical/news/macro/risk agents
+- **115** Rust tests; **8** frontend unit tests; clippy clean
 
-## M2-B delivered
+Deferred: live BLS/BEA scrape automation, embedding retrieval DB, chart event markers, full multi-model bake-off numbers, multi-agent every-event orchestration.
 
-### Native skill architecture
+See `docs/M2D_MARKET_INTELLIGENCE.md`.
 
-- `skills/*/SKILL.md` — market-context, trader-scanner/entry/exit/risk/budget/alerts, supervisor
-- `crates/skill-engine` — typed registry, scanner, MTF, regime, entry, exit, SQLite signals, decision, risk gate, pipeline
-- SKILL.md guides Ollama only; deterministic Rust owns calculations
-- No shell/broker/credential tools permitted in skill definitions
+## M2-C highlights
 
-### Strategies implemented
-
-- Opening range breakout / breakdown (strict completed close)
-- VWAP reclaim / rejection (sequence-based, not mere position)
-- EMA bullish / bearish pullback (trend + pullback + resume)
-- Support / resistance breakout
-- Breakout and retest
-- Momentum continuation
-- Failed breakout
-
-### Deferred strategies
-
-- Daily universe / bull_flag / oversold_bounce (multi-symbol Yahoo spark) — M2-C+
-- News skill and Time Machine workflows — M2-D / M2-E
-
-### Persistence
-
-- SQLite via rusqlite: `research_signals` + `signal_events`
-- Stable SHA-256 signal IDs (symbol|strategy|version|session|direction|trigger)
-- Deduplicated upserts across polling cycles
-
-### API
-
-- `GET /api/skills`, `/api/skills/status`
-- `GET /api/scanner/results`, `/api/market/regime`, `/api/market/multi-timeframe`
-- `GET /api/signals/current|history|:id`
-- `GET /api/trade-plans`, `/api/decision/current`, `/api/risk/status`
-- WebSocket research events with content-hash dedupe
-
-### Frontend
-
-- Right panel: decision, regime, CALL/PUT setups, confirmation, evidence, plan levels, risk reasons, skill workflow strip, Ollama explain + expandable JSON
-
-## Known limitations
-
-- Options quotes still unavailable → live options always BLOCKED
-- Chart redesign / drawing tools deferred to M2-C
-- News + Time Machine not implemented
-- Persistence uses rusqlite (bundled SQLite); SQLx migration optional later
-- Analysis cache identity improvements partially via deterministic payload + model in AI settings path
-
-## Remaining milestones
-
-- M2-C chart/dashboard upgrades
-- M2-D news intelligence + richer multi-agent orchestration
-- M2-E Time Machine
-- Options analytics + brokerage (later)
+Resizable terminal, LWC incremental chart, independent chart vs 5m strategy TF, panes/overlays/markers/plans, alerts, workspace prefs.

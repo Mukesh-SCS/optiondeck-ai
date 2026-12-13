@@ -33,6 +33,9 @@ apps/web/data/
 # Legacy prototype archive
 _legacy/
 
+# Upstream clones for reference only (not a build dependency)
+reference/
+
 # Editor / OS
 .idea/
 .vscode/

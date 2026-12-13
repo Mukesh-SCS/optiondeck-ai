@@ -1,11 +1,15 @@
 //! Technical indicators computed from validated candles.
 
+mod opening_range;
 mod vwap;
 
 use optiondesk_core::{current_session_ohlc, previous_regular_session_hl, Candle};
 use serde::{Deserialize, Serialize};
 
 pub use vwap::{session_vwap, session_vwap_series};
+
+type OptionF64Series = Vec<Option<f64>>;
+type TripleSeries = (OptionF64Series, OptionF64Series, OptionF64Series);
 
 /// Exponential moving average. Returns `None` when history is insufficient.
 pub fn ema(values: &[f64], period: usize) -> Option<f64> {
@@ -40,6 +44,59 @@ pub fn sma(values: &[f64], period: usize) -> Option<f64> {
         return None;
     }
     Some(values[values.len() - period..].iter().sum::<f64>() / period as f64)
+}
+
+/// Full SMA series aligned to input length; leading values are `None`.
+pub fn sma_series(values: &[f64], period: usize) -> Vec<Option<f64>> {
+    let mut out = vec![None; values.len()];
+    if period == 0 || values.len() < period || values.iter().any(|v| !v.is_finite()) {
+        return out;
+    }
+    let mut sum = values[..period].iter().sum::<f64>();
+    out[period - 1] = Some(sum / period as f64);
+    for i in period..values.len() {
+        sum += values[i] - values[i - period];
+        out[i] = Some(sum / period as f64);
+    }
+    out
+}
+
+fn rsi_from_averages(avg_gain: f64, avg_loss: f64) -> f64 {
+    if avg_loss == 0.0 {
+        100.0
+    } else {
+        let rs = avg_gain / avg_loss;
+        100.0 - (100.0 / (1.0 + rs))
+    }
+}
+
+/// Wilder RSI series aligned to input length; indices `0..period` are `None`.
+pub fn rsi_series(values: &[f64], period: usize) -> Vec<Option<f64>> {
+    let mut out = vec![None; values.len()];
+    if period == 0 || values.len() <= period || values.iter().any(|v| !v.is_finite()) {
+        return out;
+    }
+    let mut gains = 0.0;
+    let mut losses = 0.0;
+    for i in 1..=period {
+        let d = values[i] - values[i - 1];
+        if d >= 0.0 {
+            gains += d;
+        } else {
+            losses -= d;
+        }
+    }
+    let mut avg_gain = gains / period as f64;
+    let mut avg_loss = losses / period as f64;
+    out[period] = Some(rsi_from_averages(avg_gain, avg_loss));
+    for i in (period + 1)..values.len() {
+        let d = values[i] - values[i - 1];
+        let (g, l) = if d >= 0.0 { (d, 0.0) } else { (0.0, -d) };
+        avg_gain = (avg_gain * (period as f64 - 1.0) + g) / period as f64;
+        avg_loss = (avg_loss * (period as f64 - 1.0) + l) / period as f64;
+        out[i] = Some(rsi_from_averages(avg_gain, avg_loss));
+    }
+    out
 }
 
 pub fn rsi(values: &[f64], period: usize) -> Option<f64> {
@@ -114,6 +171,37 @@ pub fn macd(values: &[f64]) -> Option<MacdPoint> {
     })
 }
 
+/// MACD line, signal, and histogram series aligned to `values` (leading `None` where undefined).
+pub fn macd_series_full(values: &[f64]) -> TripleSeries {
+    let n = values.len();
+    let e12 = ema_series(values, 12);
+    let e26 = ema_series(values, 26);
+    let mut line = vec![None; n];
+    for i in 0..n {
+        if let (Some(a), Some(b)) = (e12[i], e26[i]) {
+            line[i] = Some(a - b);
+        }
+    }
+
+    let mut signal = vec![None; n];
+    let mut hist = vec![None; n];
+    let Some(start) = line.iter().position(|x| x.is_some()) else {
+        return (line, signal, hist);
+    };
+
+    let macd_vals: Vec<f64> = line[start..].iter().map(|x| x.unwrap()).collect();
+    let sig_local = ema_series(&macd_vals, 9);
+    for (j, s) in sig_local.iter().enumerate() {
+        signal[start + j] = *s;
+    }
+    for i in 0..n {
+        if let (Some(m), Some(s)) = (line[i], signal[i]) {
+            hist[i] = Some(m - s);
+        }
+    }
+    (line, signal, hist)
+}
+
 pub fn bollinger(values: &[f64], period: usize, mult: f64) -> Option<BollingerPoint> {
     let mid = sma(values, period)?;
     let slice = &values[values.len() - period..];
@@ -124,6 +212,31 @@ pub fn bollinger(values: &[f64], period: usize, mult: f64) -> Option<BollingerPo
         upper: mid + mult * std,
         lower: mid - mult * std,
     })
+}
+
+/// Bollinger upper/mid/lower bands aligned to input length.
+pub fn bollinger_series(values: &[f64], period: usize, mult: f64) -> TripleSeries {
+    let n = values.len();
+    let mut upper = vec![None; n];
+    let mut mid = vec![None; n];
+    let mut lower = vec![None; n];
+    if period == 0 || n < period || values.iter().any(|v| !v.is_finite()) {
+        return (upper, mid, lower);
+    }
+    let mut sum = values[..period].iter().sum::<f64>();
+    for i in (period - 1)..n {
+        if i >= period {
+            sum += values[i] - values[i - period];
+        }
+        let m = sum / period as f64;
+        let slice = &values[i + 1 - period..=i];
+        let var = slice.iter().map(|v| (v - m).powi(2)).sum::<f64>() / period as f64;
+        let std = var.sqrt();
+        mid[i] = Some(m);
+        upper[i] = Some(m + mult * std);
+        lower[i] = Some(m - mult * std);
+    }
+    (upper, mid, lower)
 }
 
 pub fn rate_of_change(values: &[f64], period: usize) -> Option<f64> {
@@ -167,14 +280,25 @@ pub struct IndicatorSnapshot {
     pub ema9_series: Vec<Option<f64>>,
     pub ema21_series: Vec<Option<f64>>,
     pub ema50_series: Vec<Option<f64>>,
+    pub sma200_series: Vec<Option<f64>>,
     /// Session VWAP series; `None` off regular session / between sessions.
     pub vwap_series: Vec<Option<f64>>,
+    pub rsi14_series: Vec<Option<f64>>,
+    pub macd_series: Vec<Option<f64>>,
+    pub macd_signal_series: Vec<Option<f64>>,
+    pub macd_hist_series: Vec<Option<f64>>,
+    pub bb_upper_series: Vec<Option<f64>>,
+    pub bb_mid_series: Vec<Option<f64>>,
+    pub bb_lower_series: Vec<Option<f64>>,
     pub times: Vec<i64>,
     pub session_open: Option<f64>,
     pub session_high: Option<f64>,
     pub session_low: Option<f64>,
     pub previous_session_high: Option<f64>,
     pub previous_session_low: Option<f64>,
+    /// First 15 minutes of current regular session (completed bars).
+    pub or_high: Option<f64>,
+    pub or_low: Option<f64>,
 }
 
 pub fn compute_snapshot(candles: &[Candle]) -> IndicatorSnapshot {
@@ -182,6 +306,9 @@ pub fn compute_snapshot(candles: &[Candle]) -> IndicatorSnapshot {
     let times: Vec<i64> = candles.iter().map(|c| c.time).collect();
     let (session_open, session_high, session_low, _) = current_session_ohlc(candles);
     let (previous_session_high, previous_session_low) = previous_regular_session_hl(candles);
+    let (or_high, or_low) = opening_range::session_or_high_low(candles, 15);
+    let (macd_series, macd_signal_series, macd_hist_series) = macd_series_full(&closes);
+    let (bb_upper_series, bb_mid_series, bb_lower_series) = bollinger_series(&closes, 20, 2.0);
     IndicatorSnapshot {
         ema9: ema(&closes, 9),
         ema21: ema(&closes, 21),
@@ -196,13 +323,23 @@ pub fn compute_snapshot(candles: &[Candle]) -> IndicatorSnapshot {
         ema9_series: ema_series(&closes, 9),
         ema21_series: ema_series(&closes, 21),
         ema50_series: ema_series(&closes, 50),
+        sma200_series: sma_series(&closes, 200),
         vwap_series: session_vwap_series(candles),
+        rsi14_series: rsi_series(&closes, 14),
+        macd_series,
+        macd_signal_series,
+        macd_hist_series,
+        bb_upper_series,
+        bb_mid_series,
+        bb_lower_series,
         times,
         session_open,
         session_high,
         session_low,
         previous_session_high,
         previous_session_low,
+        or_high,
+        or_low,
     }
 }
 
@@ -246,5 +383,28 @@ mod tests {
             })
             .collect();
         assert!(atr(&candles, 14).is_none());
+    }
+
+    #[test]
+    fn rsi_series_aligned_to_input_length() {
+        let values: Vec<f64> = (0..40).map(|i| 100.0 + i as f64 * 0.1).collect();
+        let series = rsi_series(&values, 14);
+        assert_eq!(series.len(), values.len());
+        assert!(series[..14].iter().all(|x| x.is_none()));
+        assert!(series[14].is_some());
+        assert_eq!(rsi(&values, 14), series.last().copied().unwrap());
+    }
+
+    #[test]
+    fn macd_series_aligned_to_input_length() {
+        let values: Vec<f64> = (0..80).map(|i| 50.0 + (i as f64 * 0.05).sin()).collect();
+        let (line, signal, hist) = macd_series_full(&values);
+        assert_eq!(line.len(), values.len());
+        assert_eq!(signal.len(), values.len());
+        assert_eq!(hist.len(), values.len());
+        let last_macd = macd(&values).unwrap();
+        assert!((line.last().copied().flatten().unwrap() - last_macd.macd).abs() < 1e-9);
+        assert!((signal.last().copied().flatten().unwrap() - last_macd.signal).abs() < 1e-9);
+        assert!((hist.last().copied().flatten().unwrap() - last_macd.histogram).abs() < 1e-9);
     }
 }

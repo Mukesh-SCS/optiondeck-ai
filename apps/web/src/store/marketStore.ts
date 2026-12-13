@@ -2,10 +2,20 @@ import { create } from 'zustand'
 import type {
   AiSettings,
   AiStatus,
+  AppAlert,
+  DrawingTool,
   MarketSnapshotResponse,
   OverlayToggles,
   Timeframe,
 } from '../types'
+import {
+  defaultOverlays,
+  defaultWorkspace,
+  loadWorkspace,
+  saveWorkspace,
+  type DrawingRecord,
+  type WorkspacePrefs,
+} from '../utils/workspaceStorage'
 
 export type NavId =
   | 'terminal'
@@ -18,68 +28,253 @@ export type NavId =
   | 'journal'
   | 'settings'
 
+export type BottomTab = 'signals' | 'lifecycle' | 'plans' | 'provider' | 'logs' | 'alerts'
+
 interface MarketState {
   symbol: string
   timeframe: Timeframe
+  strategyTimeframe: string
   snapshot: MarketSnapshotResponse | null
+  decision: Record<string, unknown> | null
+  skills: Record<string, unknown> | null
+  plans: Record<string, unknown> | null
+  risk: Record<string, unknown> | null
+  mtf: Record<string, unknown> | null
+  signalHistory: Record<string, unknown>[]
+  selectedSignalId: string | null
   loading: boolean
   error: string | null
   wsConnected: boolean
   lastWsMessageAt: string | null
+  lastRevision: number
   aiStatus: AiStatus | null
   aiSettings: AiSettings | null
   aiAnalysis: Record<string, unknown> | null
   aiBusy: boolean
   nav: NavId
   overlays: OverlayToggles
+  showVolumePane: boolean
+  showRsiPane: boolean
+  showMacdPane: boolean
+  sidebarCollapsed: boolean
+  rightWidth: number
+  bottomHeight: number
+  followMarket: boolean
+  drawings: DrawingRecord[]
+  drawingTool: DrawingTool
+  alertPrefs: WorkspacePrefs['alertPrefs']
+  alerts: AppAlert[]
+  bottomTab: BottomTab
+  ohlcvHover: {
+    time?: number
+    open?: number
+    high?: number
+    low?: number
+    close?: number
+    volume?: number
+  } | null
   setTimeframe: (tf: Timeframe) => void
   setSnapshot: (s: MarketSnapshotResponse | null) => void
+  setDecision: (d: Record<string, unknown> | null) => void
+  setSkills: (s: Record<string, unknown> | null) => void
+  setPlans: (p: Record<string, unknown> | null) => void
+  setRisk: (r: Record<string, unknown> | null) => void
+  setMtf: (m: Record<string, unknown> | null) => void
+  setSignalHistory: (rows: Record<string, unknown>[]) => void
+  setSelectedSignalId: (id: string | null) => void
   setLoading: (v: boolean) => void
   setError: (e: string | null) => void
   setWsConnected: (v: boolean) => void
   setLastWsMessageAt: (v: string | null) => void
+  setLastRevision: (n: number) => void
   setAiStatus: (s: AiStatus | null) => void
   setAiSettings: (s: AiSettings | null) => void
   setAiAnalysis: (a: Record<string, unknown> | null) => void
   setAiBusy: (v: boolean) => void
   setNav: (n: NavId) => void
   toggleOverlay: (k: keyof OverlayToggles) => void
+  setOverlays: (o: OverlayToggles) => void
+  setShowVolumePane: (v: boolean) => void
+  setShowRsiPane: (v: boolean) => void
+  setShowMacdPane: (v: boolean) => void
+  setSidebarCollapsed: (v: boolean) => void
+  setRightWidth: (n: number) => void
+  setBottomHeight: (n: number) => void
+  setFollowMarket: (v: boolean) => void
+  setDrawingTool: (t: DrawingTool) => void
+  setDrawings: (d: DrawingRecord[]) => void
+  addDrawing: (d: DrawingRecord) => void
+  removeDrawing: (id: string) => void
+  setAlertPrefs: (p: Partial<WorkspacePrefs['alertPrefs']>) => void
+  pushAlert: (a: Omit<AppAlert, 'read'>) => void
+  markAlertRead: (id: string) => void
+  clearAlerts: () => void
+  setBottomTab: (t: BottomTab) => void
+  setOhlcvHover: (v: MarketState['ohlcvHover']) => void
+  persistWorkspace: () => void
+  restoreDefaults: () => void
 }
 
-export const useMarketStore = create<MarketState>((set) => ({
+const saved = loadWorkspace()
+
+function workspaceSlice(s: MarketState): WorkspacePrefs {
+  return {
+    timeframe: s.timeframe,
+    overlays: s.overlays,
+    showVolumePane: s.showVolumePane,
+    showRsiPane: s.showRsiPane,
+    showMacdPane: s.showMacdPane,
+    sidebarCollapsed: s.sidebarCollapsed,
+    rightWidth: s.rightWidth,
+    bottomHeight: s.bottomHeight,
+    followMarket: s.followMarket,
+    drawings: s.drawings,
+    alertPrefs: s.alertPrefs,
+  }
+}
+
+export const useMarketStore = create<MarketState>((set, get) => ({
   symbol: 'SPY',
-  timeframe: '5m',
+  timeframe: saved.timeframe,
+  strategyTimeframe: '5m',
   snapshot: null,
+  decision: null,
+  skills: null,
+  plans: null,
+  risk: null,
+  mtf: null,
+  signalHistory: [],
+  selectedSignalId: null,
   loading: true,
   error: null,
   wsConnected: false,
   lastWsMessageAt: null,
+  lastRevision: 0,
   aiStatus: null,
   aiSettings: null,
   aiAnalysis: null,
   aiBusy: false,
   nav: 'terminal',
-  overlays: {
-    ema9: true,
-    ema21: true,
-    ema50: true,
-    vwap: true,
-    volume: true,
-    rsi: true,
-    macd: true,
-    signals: true,
+  overlays: { ...defaultOverlays, ...saved.overlays },
+  showVolumePane: saved.showVolumePane,
+  showRsiPane: saved.showRsiPane,
+  showMacdPane: saved.showMacdPane,
+  sidebarCollapsed: saved.sidebarCollapsed,
+  rightWidth: saved.rightWidth,
+  bottomHeight: saved.bottomHeight,
+  followMarket: saved.followMarket,
+  drawings: saved.drawings,
+  drawingTool: 'none',
+  alertPrefs: saved.alertPrefs,
+  alerts: [],
+  bottomTab: 'signals',
+  ohlcvHover: null,
+  setTimeframe: (timeframe) => {
+    set({ timeframe })
+    get().persistWorkspace()
   },
-  setTimeframe: (timeframe) => set({ timeframe }),
-  setSnapshot: (snapshot) => set({ snapshot }),
+  setSnapshot: (snapshot) =>
+    set({
+      snapshot,
+      strategyTimeframe:
+        (snapshot?.strategy_timeframe as string | undefined) ??
+        get().strategyTimeframe,
+    }),
+  setDecision: (decision) => set({ decision }),
+  setSkills: (skills) => set({ skills }),
+  setPlans: (plans) => set({ plans }),
+  setRisk: (risk) => set({ risk }),
+  setMtf: (mtf) => set({ mtf }),
+  setSignalHistory: (signalHistory) => set({ signalHistory }),
+  setSelectedSignalId: (selectedSignalId) => set({ selectedSignalId }),
   setLoading: (loading) => set({ loading }),
   setError: (error) => set({ error }),
   setWsConnected: (wsConnected) => set({ wsConnected }),
   setLastWsMessageAt: (lastWsMessageAt) => set({ lastWsMessageAt }),
+  setLastRevision: (lastRevision) => set({ lastRevision }),
   setAiStatus: (aiStatus) => set({ aiStatus }),
   setAiSettings: (aiSettings) => set({ aiSettings }),
   setAiAnalysis: (aiAnalysis) => set({ aiAnalysis }),
   setAiBusy: (aiBusy) => set({ aiBusy }),
   setNav: (nav) => set({ nav }),
-  toggleOverlay: (k) =>
-    set((s) => ({ overlays: { ...s.overlays, [k]: !s.overlays[k] } })),
+  toggleOverlay: (k) => {
+    set((s) => ({ overlays: { ...s.overlays, [k]: !s.overlays[k] } }))
+    get().persistWorkspace()
+  },
+  setOverlays: (overlays) => {
+    set({ overlays })
+    get().persistWorkspace()
+  },
+  setShowVolumePane: (showVolumePane) => {
+    set({ showVolumePane })
+    get().persistWorkspace()
+  },
+  setShowRsiPane: (showRsiPane) => {
+    set({ showRsiPane })
+    get().persistWorkspace()
+  },
+  setShowMacdPane: (showMacdPane) => {
+    set({ showMacdPane })
+    get().persistWorkspace()
+  },
+  setSidebarCollapsed: (sidebarCollapsed) => {
+    set({ sidebarCollapsed })
+    get().persistWorkspace()
+  },
+  setRightWidth: (rightWidth) => {
+    set({ rightWidth: Math.min(480, Math.max(260, rightWidth)) })
+    get().persistWorkspace()
+  },
+  setBottomHeight: (bottomHeight) => {
+    set({ bottomHeight: Math.min(320, Math.max(96, bottomHeight)) })
+    get().persistWorkspace()
+  },
+  setFollowMarket: (followMarket) => {
+    set({ followMarket })
+    get().persistWorkspace()
+  },
+  setDrawingTool: (drawingTool) => set({ drawingTool }),
+  setDrawings: (drawings) => {
+    set({ drawings })
+    get().persistWorkspace()
+  },
+  addDrawing: (d) => {
+    set((s) => ({ drawings: [...s.drawings, d] }))
+    get().persistWorkspace()
+  },
+  removeDrawing: (id) => {
+    set((s) => ({ drawings: s.drawings.filter((x) => x.id !== id) }))
+    get().persistWorkspace()
+  },
+  setAlertPrefs: (p) => {
+    set((s) => ({ alertPrefs: { ...s.alertPrefs, ...p } }))
+    get().persistWorkspace()
+  },
+  pushAlert: (a) =>
+    set((s) => {
+      if (s.alerts.some((x) => x.id === a.id)) return s
+      const next = [{ ...a, read: false }, ...s.alerts].slice(0, 200)
+      return { alerts: next }
+    }),
+  markAlertRead: (id) =>
+    set((s) => ({
+      alerts: s.alerts.map((a) => (a.id === id ? { ...a, read: true } : a)),
+    })),
+  clearAlerts: () => set({ alerts: [] }),
+  setBottomTab: (bottomTab) => set({ bottomTab }),
+  setOhlcvHover: (ohlcvHover) => set({ ohlcvHover }),
+  persistWorkspace: () => saveWorkspace(workspaceSlice(get())),
+  restoreDefaults: () => {
+    set({
+      overlays: { ...defaultOverlays },
+      showVolumePane: defaultWorkspace.showVolumePane,
+      showRsiPane: defaultWorkspace.showRsiPane,
+      showMacdPane: defaultWorkspace.showMacdPane,
+      rightWidth: defaultWorkspace.rightWidth,
+      bottomHeight: defaultWorkspace.bottomHeight,
+      followMarket: defaultWorkspace.followMarket,
+      alertPrefs: { ...defaultWorkspace.alertPrefs },
+    })
+    get().persistWorkspace()
+  },
 }))

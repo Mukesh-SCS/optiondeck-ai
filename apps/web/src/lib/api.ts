@@ -66,3 +66,15 @@ export async function fetchRiskStatus(): Promise<Record<string, unknown>> {
 export async function fetchScannerResults(): Promise<Record<string, unknown>> {
   return json(await fetch('/api/scanner/results'))
 }
+
+export async function fetchMtf(): Promise<Record<string, unknown>> {
+  return json(await fetch('/api/market/multi-timeframe'))
+}
+
+export async function fetchSignalHistory(): Promise<Record<string, unknown>> {
+  return json(await fetch('/api/signals/history'))
+}
+
+export async function fetchSignalById(id: string): Promise<Record<string, unknown>> {
+  return json(await fetch(`/api/signals/${encodeURIComponent(id)}`))
+}

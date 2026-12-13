@@ -14,8 +14,9 @@ Also inspected: [trader-skill](https://github.com/Jakeschincariol/trader-skill);
 | day-trader-skill | 3d0f4ef | trader-exit | Structural stop / 2R targets | `skill-engine/exit.rs` | Underlying levels ≠ premium P/L | Bullish/bearish geometry tests | MIT |
 | day-trader-skill | 3d0f4ef | trader-risk / `check.py` | PASS/BLOCK | `skill-engine/risk_gate.rs` + server `risk.rs` | Missing options → BLOCK live | t19–t20 | MIT |
 | day-trader-skill | 3d0f4ef | trader-budget / alerts | Budget + alert dedupe | SKILL.md + signal event dedupe | Research alerts only | Signal upsert / WS hash tests | MIT |
-| day-trader-skill | 3d0f4ef | trader-news / timemachine | News + replay | Interfaces only | Deferred M2-D/E | — | MIT |
-| TradingAgents | (inspect) | multi-agent roles | Debate / structured agents | `ai-providers` + supervisor SKILL | AI cannot override risk | AI failure ≠ quant failure | Apache-2.0 |
+| day-trader-skill | 3d0f4ef | trader-news / `news.py` | Yahoo RSS + SEC optional; NY time; dedupe; headlines≠facts | `news-engine` + `skills/trader-news` | SPY focus; Fed official RSS primary; no SEC UA required at startup | RSS/normalize/relevance tests | MIT |
+| day-trader-skill | 3d0f4ef | timemachine | Historical replay | Deferred M2-E | — | — | MIT |
+| TradingAgents | 647ae8b | analysts / graph roles | Parallel specialists then synthesis | `ai-providers` roles + SKILL.md agents; no LangGraph | Explain-only; Rust decision authoritative | grounding + schema tests | Apache-2.0 |
 | OptionDesk native | — | VWAP / EMA / S/R / momentum / failed BO | Session-aware sequences | `skill-engine/scanner.rs` | SPY regular session | Scanner + decision conflict tests | MIT |
 
 ## Yahoo chart fetch (M1/M2-A)

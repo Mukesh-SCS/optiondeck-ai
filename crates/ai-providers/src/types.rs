@@ -41,6 +41,12 @@ pub struct AgentAnalysis {
     pub uncertainties: Vec<String>,
     pub data_timestamp: Option<DateTime<Utc>>,
     pub summary: String,
+    #[serde(default)]
+    pub rejected_claims: Vec<String>,
+    #[serde(default)]
+    pub supporting_evidence_ids: Vec<String>,
+    #[serde(default)]
+    pub status: String,
 }
 
 impl AgentAnalysis {
@@ -81,6 +87,13 @@ impl AgentAnalysis {
             uncertainties,
             data_timestamp,
             summary,
+            rejected_claims: string_list(value.get("rejected_claims")),
+            supporting_evidence_ids: string_list(value.get("supporting_evidence_ids")),
+            status: value
+                .get("status")
+                .and_then(|v| v.as_str())
+                .unwrap_or("completed")
+                .to_string(),
         })
     }
 }
@@ -124,4 +137,11 @@ pub struct MarketContextPayload {
     pub news_headlines: Vec<String>,
     pub provenance_warnings: Vec<String>,
     pub data_timestamp: Option<DateTime<Utc>>,
+    /// Deterministic numerical facts — AI must cite, not recompute.
+    #[serde(default)]
+    pub numerical_evidence: Vec<crate::grounding::NumericalEvidence>,
+    #[serde(default)]
+    pub contradicting_facts: Vec<String>,
+    #[serde(default)]
+    pub missing_confirmation: Vec<String>,
 }

@@ -31,6 +31,15 @@ pub struct SignalRecord {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignalTransition {
+    pub signal_id: String,
+    pub from_state: Option<String>,
+    pub to_state: String,
+    pub at: DateTime<Utc>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SignalEvent {
     pub id: i64,
     pub signal_id: String,
@@ -107,17 +116,31 @@ impl SignalStore {
     }
 
     pub fn upsert_signal(&self, rec: &SignalRecord) -> rusqlite::Result<bool> {
-        let existing = self.get_signal(&rec.signal_id)?;
-        let from = existing
-            .as_ref()
-            .map(|e| format!("{:?}", e.lifecycle_state));
+        Ok(self.upsert_signal_atomic(rec)?.is_some())
+    }
+
+    pub fn upsert_signal_atomic(
+        &self,
+        rec: &SignalRecord,
+    ) -> rusqlite::Result<Option<SignalTransition>> {
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn.transaction()?;
+
+        let existing = get_signal_conn(&tx, &rec.signal_id)?;
+        if let Some(ref ex) = existing {
+            if is_terminal_lifecycle(ex.lifecycle_state)
+                && !is_terminal_lifecycle(rec.lifecycle_state)
+            {
+                return Ok(None);
+            }
+        }
+
         let changed = existing
             .as_ref()
             .map(|e| e.lifecycle_state != rec.lifecycle_state)
             .unwrap_or(true);
 
-        let conn = self.conn.lock().unwrap();
-        conn.execute(
+        tx.execute(
             r#"
             INSERT INTO research_signals (
                 signal_id, created_at, trigger_timestamp, last_evaluation_timestamp,
@@ -155,41 +178,64 @@ impl SignalStore {
             ],
         )?;
 
-        if changed {
-            conn.execute(
+        let transition = if changed {
+            let from = existing
+                .as_ref()
+                .map(|e| format!("{:?}", e.lifecycle_state));
+            let to_state = format!("{:?}", rec.lifecycle_state);
+            let note = if existing.is_none() {
+                "created"
+            } else {
+                "state_transition"
+            };
+            let at = rec.last_evaluation_timestamp;
+            tx.execute(
                 r#"INSERT INTO signal_events (signal_id, from_state, to_state, at, note)
                    VALUES (?1,?2,?3,?4,?5)"#,
-                params![
-                    rec.signal_id,
-                    from,
-                    format!("{:?}", rec.lifecycle_state),
-                    Utc::now().to_rfc3339(),
-                    if existing.is_none() {
-                        "created"
-                    } else {
-                        "state_transition"
-                    },
-                ],
+                params![rec.signal_id, from, to_state, at.to_rfc3339(), note],
             )?;
-        }
-        Ok(changed)
+            Some(SignalTransition {
+                signal_id: rec.signal_id.clone(),
+                from_state: from,
+                to_state,
+                at,
+                note: note.into(),
+            })
+        } else {
+            None
+        };
+
+        tx.commit()?;
+        Ok(transition)
+    }
+
+    pub fn touch_evaluation(&self, signal_id: &str, at: DateTime<Utc>) -> rusqlite::Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE research_signals SET last_evaluation_timestamp=?1 WHERE signal_id=?2",
+            params![at.to_rfc3339(), signal_id],
+        )?;
+        Ok(())
     }
 
     pub fn get_signal(&self, id: &str) -> rusqlite::Result<Option<SignalRecord>> {
+        let conn = self.conn.lock().unwrap();
+        get_signal_conn(&conn, id)
+    }
+
+    pub fn list_active(&self, symbol: &str) -> rusqlite::Result<Vec<SignalRecord>> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT signal_id, created_at, trigger_timestamp, last_evaluation_timestamp,
                     session_id, strategy_id, strategy_version, direction, lifecycle_state,
                     supporting_evidence, contradicting_evidence, invalidation_condition,
                     expiration_condition, data_quality_status, symbol, payload
-             FROM research_signals WHERE signal_id=?1",
+             FROM research_signals WHERE symbol=?1
+             AND lifecycle_state NOT IN ('Invalidated', 'Expired', 'Blocked')
+             ORDER BY last_evaluation_timestamp DESC",
         )?;
-        let mut rows = stmt.query(params![id])?;
-        if let Some(row) = rows.next()? {
-            Ok(Some(row_to_record(row)?))
-        } else {
-            Ok(None)
-        }
+        let rows = stmt.query_map(params![symbol], row_to_record)?;
+        rows.collect()
     }
 
     pub fn list_current(&self, symbol: &str, limit: usize) -> rusqlite::Result<Vec<SignalRecord>> {
@@ -229,6 +275,29 @@ impl SignalStore {
             })
         })?;
         rows.collect()
+    }
+}
+
+fn is_terminal_lifecycle(s: SetupLifecycle) -> bool {
+    matches!(
+        s,
+        SetupLifecycle::Invalidated | SetupLifecycle::Expired | SetupLifecycle::Blocked
+    )
+}
+
+fn get_signal_conn(conn: &Connection, id: &str) -> rusqlite::Result<Option<SignalRecord>> {
+    let mut stmt = conn.prepare(
+        "SELECT signal_id, created_at, trigger_timestamp, last_evaluation_timestamp,
+                session_id, strategy_id, strategy_version, direction, lifecycle_state,
+                supporting_evidence, contradicting_evidence, invalidation_condition,
+                expiration_condition, data_quality_status, symbol, payload
+         FROM research_signals WHERE signal_id=?1",
+    )?;
+    let mut rows = stmt.query(params![id])?;
+    if let Some(row) = rows.next()? {
+        Ok(Some(row_to_record(row)?))
+    } else {
+        Ok(None)
     }
 }
 

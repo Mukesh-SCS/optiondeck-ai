@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 
 use crate::opening_range::{evaluate_opening_range, OpeningRangeConfig};
 use crate::scanner::ScanHit;
-use crate::schemas::{Direction, EvidenceItem};
+use crate::schemas::{Direction, EvidenceClassification, EvidenceItem};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -40,6 +40,8 @@ pub struct UnderlyingTradePlan {
     pub invalidation_method: InvalidationMethod,
 }
 
+/// Build an immutable research plan from candles available **at or before** the trigger close.
+/// Do not pass post-trigger candles for original geometry.
 pub fn build_underlying_plan(
     hit: &ScanHit,
     candles: &[Candle],
@@ -49,8 +51,16 @@ pub fn build_underlying_plan(
     if hit.direction == Direction::Neutral {
         return None;
     }
+    // Freeze geometry on history up to trigger close (no future leakage)
+    let asof: Vec<Candle> = candles
+        .iter()
+        .filter(|c| c.time + 300 <= hit.trigger_candle_time || c.time <= hit.trigger_candle_time)
+        .cloned()
+        .collect();
+    let hist = if asof.is_empty() { candles } else { &asof };
+
     let entry = hit.trigger_close;
-    let (invalidation, method, evidence) = resolve_invalidation(hit, candles, preferred)?;
+    let (invalidation, method, evidence) = resolve_invalidation(hit, hist, preferred)?;
 
     // Geometry checks
     let bullish = hit.direction == Direction::Bullish;
@@ -81,7 +91,9 @@ pub fn build_underlying_plan(
     let rr = reward / risk;
 
     let trigger = DateTime::from_timestamp(hit.trigger_candle_time, 0).unwrap_or(evaluation_clock);
-    let plan_expiration = evaluation_clock + Duration::hours(6);
+    // Expiration frozen from original trigger — not extended on re-evaluation
+    let plan_expiration = trigger + Duration::hours(6);
+    let _ = evaluation_clock; // wall/eval used by caller for freshness, not to extend plan
 
     let plan_id = {
         let raw = format!(
@@ -136,10 +148,11 @@ fn resolve_invalidation(
         InvalidationMethod::OpeningRange => {
             if let (Some(hi), Some(lo)) = (named("or_high"), named("or_low")) {
                 let inv = if bullish { lo } else { hi };
-                evidence.push(EvidenceItem {
-                    text: format!("OR invalidation {inv:.2}"),
-                    kind: "exit".into(),
-                });
+                evidence.push(EvidenceItem::new(
+                    format!("OR invalidation {inv:.2}"),
+                    "exit",
+                    EvidenceClassification::Contextual,
+                ));
                 return Some((inv, InvalidationMethod::OpeningRange, evidence));
             }
             let r = evaluate_opening_range(candles, &OpeningRangeConfig::default());
@@ -181,10 +194,11 @@ fn resolve_invalidation(
             if !inv.is_finite() {
                 return resolve_invalidation(hit, candles, InvalidationMethod::AtrMultiple);
             }
-            evidence.push(EvidenceItem {
-                text: format!("swing invalidation {inv:.2}"),
-                kind: "exit".into(),
-            });
+            evidence.push(EvidenceItem::new(
+                format!("swing invalidation {inv:.2}"),
+                "exit",
+                EvidenceClassification::Contextual,
+            ));
             Some((inv, InvalidationMethod::Swing, evidence))
         }
         InvalidationMethod::AtrMultiple => {
@@ -194,10 +208,11 @@ fn resolve_invalidation(
             } else {
                 entry + 1.5 * a
             };
-            evidence.push(EvidenceItem {
-                text: format!("ATR(14)={a:.2}; 1.5x invalidation {inv:.2}"),
-                kind: "exit".into(),
-            });
+            evidence.push(EvidenceItem::new(
+                format!("ATR(14)={a:.2}; 1.5x invalidation {inv:.2}"),
+                "exit",
+                EvidenceClassification::Contextual,
+            ));
             Some((inv, InvalidationMethod::AtrMultiple, evidence))
         }
     }

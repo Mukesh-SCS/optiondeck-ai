@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Deterministic research strategies (bullish and bearish). Not win probabilities.
 
 use chrono::{DateTime, Utc};

@@ -11,22 +11,28 @@ pub enum RiskReasonCode {
     MarketSessionClosed,
     IncompleteCandle,
     QuoteStale,
+    NegativeQuoteAge,
     ProviderUnavailable,
     OptionsDataMissing,
     ContractLiquidityUnavailable,
     InvalidMonetaryValue,
+    MissingPremium,
     PositionExposureExceeded,
     SignalExpired,
     DuplicatePosition,
     TradingRestriction,
     DataQualityBlocked,
+    LiveProvenanceRequired,
+    HistoricalDataBlocked,
+    DelayedDataBlocked,
+    ExpiredContract,
+    InvalidQuantity,
+    InsufficientAffordability,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LiveEligibility {
-    /// Underlying research may proceed.
     pub pass_research: bool,
-    /// Live contract-specific recommendations allowed.
     pub live_options_ok: bool,
     pub codes: Vec<RiskReasonCode>,
     pub reasons: Vec<String>,
@@ -43,6 +49,9 @@ pub struct RiskInputs {
     pub options_quotes_verified: bool,
     pub contract_liquid: bool,
     pub premium: Option<Decimal>,
+    pub quantity: Option<i64>,
+    pub account_affordability_ok: Option<bool>,
+    pub contract_expired: bool,
     pub max_position_notional: Decimal,
     pub current_exposure: Decimal,
     pub signal_expired: bool,
@@ -67,32 +76,62 @@ pub fn evaluate_live_eligibility(input: &RiskInputs) -> LiveEligibility {
 
     if !input.candle_complete {
         codes.push(RiskReasonCode::IncompleteCandle);
-        reasons.push("incomplete candle cannot confirm setups".into());
+        reasons.push(
+            "latest strategy candle incomplete — research may use prior completed bars".into(),
+        );
     }
 
-    if let Some(age) = input.quote_age_secs {
-        if age > input.max_quote_age_secs {
+    match input.quote_age_secs {
+        Some(age) if age < 0 => {
+            codes.push(RiskReasonCode::NegativeQuoteAge);
+            reasons.push(format!("negative quote age {age}s rejected"));
+        }
+        Some(age) if age > input.max_quote_age_secs => {
             codes.push(RiskReasonCode::QuoteStale);
             reasons.push(format!(
                 "quote age {age}s exceeds max {}",
                 input.max_quote_age_secs
             ));
         }
-    } else {
-        codes.push(RiskReasonCode::QuoteStale);
-        reasons.push("quote age unknown".into());
+        None => {
+            codes.push(RiskReasonCode::QuoteStale);
+            reasons.push("quote age unknown / missing timestamp".into());
+        }
+        _ => {}
     }
 
     match input.data_state {
-        DataState::Unavailable | DataState::Stale => {
-            codes.push(RiskReasonCode::ProviderUnavailable);
-            reasons.push(format!("data state {:?}", input.data_state));
+        DataState::Live => {}
+        DataState::Delayed => {
+            codes.push(RiskReasonCode::DelayedDataBlocked);
+            reasons.push("delayed underlying quotes cannot authorize live recommendations".into());
+        }
+        DataState::Historical => {
+            codes.push(RiskReasonCode::HistoricalDataBlocked);
+            reasons.push("historical data blocks live eligibility".into());
         }
         DataState::Simulated => {
             codes.push(RiskReasonCode::DataQualityBlocked);
             reasons.push("simulated data blocks live options eligibility".into());
         }
-        _ => {}
+        DataState::Stale => {
+            // After-hours / aged Yahoo quotes are expected. STALE blocks LIVE eligibility
+            // (via LiveProvenanceRequired) but must not be treated as a provider outage —
+            // that would incorrectly force directional_state=BLOCKED and hide research.
+            reasons.push(
+                "data state Stale — live eligibility blocked; completed-bar research may continue"
+                    .into(),
+            );
+        }
+        DataState::Unavailable => {
+            codes.push(RiskReasonCode::ProviderUnavailable);
+            reasons.push("data state Unavailable — provider/feed unreachable".into());
+        }
+    }
+
+    if input.data_state != DataState::Live {
+        codes.push(RiskReasonCode::LiveProvenanceRequired);
+        reasons.push("verified LIVE market provenance required for live eligibility".into());
     }
 
     if !input.options_quotes_verified {
@@ -105,11 +144,33 @@ pub fn evaluate_live_eligibility(input: &RiskInputs) -> LiveEligibility {
         reasons.push("contract liquidity not verified".into());
     }
 
-    if let Some(p) = input.premium {
-        if p <= Decimal::ZERO {
+    match input.premium {
+        None => {
+            codes.push(RiskReasonCode::MissingPremium);
+            reasons.push("missing option premium".into());
+        }
+        Some(p) if p <= Decimal::ZERO => {
             codes.push(RiskReasonCode::InvalidMonetaryValue);
             reasons.push("premium must be positive Decimal".into());
         }
+        _ => {}
+    }
+
+    if let Some(q) = input.quantity {
+        if q <= 0 {
+            codes.push(RiskReasonCode::InvalidQuantity);
+            reasons.push("quantity must be positive".into());
+        }
+    }
+
+    if input.contract_expired {
+        codes.push(RiskReasonCode::ExpiredContract);
+        reasons.push("contract expired".into());
+    }
+
+    if input.account_affordability_ok == Some(false) {
+        codes.push(RiskReasonCode::InsufficientAffordability);
+        reasons.push("insufficient account affordability".into());
     }
 
     if input.current_exposure > input.max_position_notional {
@@ -132,28 +193,14 @@ pub fn evaluate_live_eligibility(input: &RiskInputs) -> LiveEligibility {
         reasons.push("configured trading restriction active".into());
     }
 
-    let live_blocking = [
-        RiskReasonCode::OptionsDataMissing,
-        RiskReasonCode::ContractLiquidityUnavailable,
-        RiskReasonCode::InvalidMonetaryValue,
-        RiskReasonCode::ProviderUnavailable,
-        RiskReasonCode::DataQualityBlocked,
-        RiskReasonCode::MarketSessionClosed,
-        RiskReasonCode::QuoteStale,
-        RiskReasonCode::PositionExposureExceeded,
-        RiskReasonCode::DuplicatePosition,
-        RiskReasonCode::TradingRestriction,
-        RiskReasonCode::SignalExpired,
-        RiskReasonCode::IncompleteCandle,
-    ];
+    // Live options never OK unless every blocking code is absent AND data is LIVE
+    let live_options_ok = codes.is_empty() && input.data_state == DataState::Live;
 
-    let live_options_ok = codes.iter().all(|c| !live_blocking.contains(c));
-
-    // Research can proceed unless provider unavailable / incomplete candle for confirmation path
+    // Research can proceed unless provider unavailable (incomplete latest candle alone is OK)
     let research_block = codes.iter().any(|c| {
         matches!(
             c,
-            RiskReasonCode::ProviderUnavailable | RiskReasonCode::IncompleteCandle
+            RiskReasonCode::ProviderUnavailable | RiskReasonCode::DataQualityBlocked
         )
     });
 
@@ -170,9 +217,8 @@ pub fn evaluate_live_eligibility(input: &RiskInputs) -> LiveEligibility {
 mod tests {
     use super::*;
 
-    #[test]
-    fn missing_options_blocks_live() {
-        let el = evaluate_live_eligibility(&RiskInputs {
+    fn base() -> RiskInputs {
+        RiskInputs {
             session: MarketSession::Regular,
             candle_complete: true,
             quote_age_secs: Some(5),
@@ -181,37 +227,66 @@ mod tests {
             options_quotes_verified: false,
             contract_liquid: false,
             premium: None,
+            quantity: None,
+            account_affordability_ok: None,
+            contract_expired: false,
             max_position_notional: Decimal::from(10000),
             current_exposure: Decimal::ZERO,
             signal_expired: false,
             duplicate_position: false,
             trading_restricted: false,
             evaluation_clock: Utc::now(),
-        });
-        assert!(!el.live_options_ok);
-        assert!(el.pass_research);
-        assert!(el.codes.contains(&RiskReasonCode::OptionsDataMissing));
+        }
     }
 
     #[test]
-    fn invalid_premium_rejected() {
-        let el = evaluate_live_eligibility(&RiskInputs {
-            session: MarketSession::Regular,
-            candle_complete: true,
-            quote_age_secs: Some(1),
-            max_quote_age_secs: 60,
-            data_state: DataState::Live,
-            options_quotes_verified: true,
-            contract_liquid: true,
-            premium: Some(Decimal::ZERO),
-            max_position_notional: Decimal::from(10000),
-            current_exposure: Decimal::ZERO,
-            signal_expired: false,
-            duplicate_position: false,
-            trading_restricted: false,
-            evaluation_clock: Utc::now(),
-        });
-        assert!(el.codes.contains(&RiskReasonCode::InvalidMonetaryValue));
+    fn delayed_blocks_live() {
+        let el = evaluate_live_eligibility(&base());
         assert!(!el.live_options_ok);
+        assert!(el.codes.contains(&RiskReasonCode::DelayedDataBlocked));
+    }
+
+    #[test]
+    fn negative_quote_age_rejected() {
+        let mut i = base();
+        i.quote_age_secs = Some(-3);
+        let el = evaluate_live_eligibility(&i);
+        assert!(el.codes.contains(&RiskReasonCode::NegativeQuoteAge));
+        assert!(!el.live_options_ok);
+    }
+
+    #[test]
+    fn missing_premium_blocks() {
+        let mut i = base();
+        i.data_state = DataState::Live;
+        i.options_quotes_verified = true;
+        i.contract_liquid = true;
+        i.premium = None;
+        let el = evaluate_live_eligibility(&i);
+        assert!(el.codes.contains(&RiskReasonCode::MissingPremium));
+        assert!(!el.live_options_ok);
+    }
+
+    #[test]
+    fn stale_allows_research_but_blocks_live() {
+        let mut i = base();
+        i.session = MarketSession::Closed;
+        i.data_state = DataState::Stale;
+        i.quote_age_secs = Some(20_000);
+        i.signal_expired = true;
+        let el = evaluate_live_eligibility(&i);
+        assert!(el.pass_research, "STALE must not set ProviderUnavailable");
+        assert!(!el.codes.contains(&RiskReasonCode::ProviderUnavailable));
+        assert!(!el.live_options_ok);
+        assert!(el.codes.contains(&RiskReasonCode::LiveProvenanceRequired));
+    }
+
+    #[test]
+    fn unavailable_blocks_research() {
+        let mut i = base();
+        i.data_state = DataState::Unavailable;
+        let el = evaluate_live_eligibility(&i);
+        assert!(!el.pass_research);
+        assert!(el.codes.contains(&RiskReasonCode::ProviderUnavailable));
     }
 }

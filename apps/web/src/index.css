@@ -24,8 +24,14 @@ body,
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: "IBM Plex Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   font-size: 13px;
+  font-feature-settings: "tnum" 1, "ss01" 1;
+}
+
+.font-mono,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 button {

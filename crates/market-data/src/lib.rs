@@ -10,7 +10,7 @@ pub mod yahoo;
 
 pub use cache::MarketCache;
 pub use error::{MarketDataError, Result};
-pub use poller::MarketPoller;
+pub use poller::{MarketEvent, MarketPoller};
 pub use provider::{MarketDataCapabilities, MarketDataProvider};
 pub use simulation::SimulationProvider;
 pub use snapshot::MarketSnapshot;

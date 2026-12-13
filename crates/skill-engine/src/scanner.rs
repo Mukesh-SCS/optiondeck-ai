@@ -6,10 +6,16 @@ use optiondesk_core::{regular_session_key, Candle, DataState};
 use optiondesk_indicators::{atr, ema_series, session_vwap, session_vwap_series};
 use serde::{Deserialize, Serialize};
 
+use crate::clocks::{candle_close_ts, completed_candles_only};
 use crate::opening_range::{
     evaluate_opening_range, OpeningRangeConfig, OrbDirection, OrbLifecycle,
 };
-use crate::schemas::{stable_signal_id, Direction, EvidenceItem, PriceLevel, SetupLifecycle};
+use crate::schemas::{
+    session_id_from_candle, stable_signal_id, Direction, EvidenceClassification, EvidenceItem,
+    PriceLevel, SetupLifecycle,
+};
+
+pub use crate::clocks::completed_candles_only as filter_completed_candles;
 
 pub const STRATEGY_VERSION: &str = "1.0.0";
 
@@ -112,24 +118,6 @@ pub fn scan_market(
     }
 }
 
-/// Drop the forming bar when evaluation_clock is inside its period.
-pub fn completed_candles_only(
-    candles: &[Candle],
-    bar_minutes: u32,
-    evaluation_clock: DateTime<Utc>,
-) -> Vec<Candle> {
-    let bar_secs = (bar_minutes as i64) * 60;
-    if bar_secs <= 0 || candles.is_empty() {
-        return candles.to_vec();
-    }
-    let eval = evaluation_clock.timestamp();
-    candles
-        .iter()
-        .filter(|c| c.time + bar_secs <= eval)
-        .cloned()
-        .collect()
-}
-
 fn volume_ok(candles: &[Candle], lookback: Option<usize>) -> Option<bool> {
     let lb = lookback?;
     if candles.len() < lb + 1 {
@@ -151,22 +139,23 @@ fn volume_ok(candles: &[Candle], lookback: Option<usize>) -> Option<bool> {
 }
 
 fn evidence(text: &str, kind: &str) -> EvidenceItem {
-    EvidenceItem {
-        text: text.into(),
-        kind: kind.into(),
-    }
+    EvidenceItem::new(text, kind, EvidenceClassification::Supporting)
+}
+
+fn contradicting_evidence(text: &str, kind: &str) -> EvidenceItem {
+    EvidenceItem::new(text, kind, EvidenceClassification::Contradicting)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn make_hit(
     strategy_id: &str,
     cfg: &ScannerConfig,
-    session: &str,
+    _session: &str,
     direction: Direction,
     setup_state: SetupState,
     trigger: &Candle,
     supporting: Vec<EvidenceItem>,
-    contradicting: Vec<EvidenceItem>,
+    mut contradicting: Vec<EvidenceItem>,
     levels: Vec<PriceLevel>,
     volume_confirmed: Option<bool>,
     data_state: DataState,
@@ -178,23 +167,37 @@ fn make_hit(
         SetupState::Developing | SetupState::Detected => SetupLifecycle::Watching,
         SetupState::Rejected => SetupLifecycle::Invalidated,
     };
+    let trigger_close_ts = candle_close_ts(trigger, cfg.bar_minutes);
+    let trading_session = session_id_from_candle(trigger.time);
     let signal_id = stable_signal_id(
         &cfg.symbol,
         strategy_id,
         STRATEGY_VERSION,
-        session,
+        &trading_session,
         direction,
-        trigger.time,
+        trigger_close_ts,
     );
+    if volume_confirmed == Some(false) {
+        contradicting.push(contradicting_evidence(
+            "volume below lookback average (unconfirmed)",
+            "volume",
+        ));
+    } else if volume_confirmed.is_none() && cfg.volume_confirm_lookback.is_some() {
+        contradicting.push(EvidenceItem::new(
+            "volume confirmation unavailable",
+            "volume",
+            EvidenceClassification::MissingConfirmation,
+        ));
+    }
     ScanHit {
         strategy_id: strategy_id.into(),
         strategy_version: STRATEGY_VERSION.into(),
         symbol: cfg.symbol.clone(),
-        trading_session: session.into(),
+        trading_session,
         direction,
         setup_state,
         lifecycle,
-        trigger_candle_time: trigger.time,
+        trigger_candle_time: trigger_close_ts,
         trigger_close: trigger.close,
         supporting_evidence: supporting,
         contradicting_evidence: contradicting,
@@ -822,16 +825,17 @@ mod tests {
 
     #[test]
     fn incomplete_candle_excluded() {
-        // bar starts at t=0, 5m bar ends at 300; eval at 200 => excluded
-        let candles = vec![
+        let mut candles = vec![
             c(0, 1.0, 1.0, 1.0, 1.0, 1.0),
             c(300, 1.0, 1.0, 1.0, 1.0, 1.0),
         ];
-        let eval = DateTime::from_timestamp(200, 0).unwrap();
+        candles[0].incomplete = true;
+        // bar@300 closes at 600
+        let eval = DateTime::from_timestamp(601, 0).unwrap();
         let done = completed_candles_only(&candles, 5, eval);
-        assert!(done.is_empty());
-        let eval2 = DateTime::from_timestamp(301, 0).unwrap();
-        let done2 = completed_candles_only(&candles, 5, eval2);
-        assert_eq!(done2.len(), 1);
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].time, 300);
+        let eval_mid = DateTime::from_timestamp(200, 0).unwrap();
+        assert!(completed_candles_only(&candles, 5, eval_mid).is_empty());
     }
 }

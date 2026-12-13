@@ -184,6 +184,8 @@ fn t09_incomplete_candle_rejected_in_pipeline() {
             quote_age_secs: Some(5),
             options_quotes_verified: false,
             signal_max_age_secs: 3600,
+            persist: true,
+            optional_m1: None,
         },
         None,
     );
@@ -261,6 +263,8 @@ fn t12_repeated_candle_dedupe() {
         quote_age_secs: Some(5),
         options_quotes_verified: false,
         signal_max_age_secs: 7200,
+        persist: true,
+        optional_m1: None,
     };
     let out1 = run_pipeline(&candles, &params, Some(&store));
     let out2 = run_pipeline(&candles, &params, Some(&store));
@@ -429,6 +433,9 @@ fn t18_conflicting_evidence_wait() {
         signal_expired: false,
         duplicate_position: false,
         trading_restricted: false,
+        quantity: None,
+        account_affordability_ok: None,
+        contract_expired: false,
         evaluation_clock: eval_after(&candles),
     });
     let d = evaluate_decision(
@@ -447,10 +454,7 @@ fn t18_conflicting_evidence_wait() {
         d.directional_state,
         optiondesk_skill_engine::DirectionalState::Wait
     );
-    let _ = EvidenceItem {
-        text: String::new(),
-        kind: String::new(),
-    };
+    let _ = EvidenceItem::new(String::new(), String::new(), Default::default());
 }
 
 #[test]
@@ -469,6 +473,9 @@ fn t19_missing_options_quote_rejection() {
         signal_expired: false,
         duplicate_position: false,
         trading_restricted: false,
+        quantity: None,
+        account_affordability_ok: None,
+        contract_expired: false,
         evaluation_clock: Utc::now(),
     });
     assert!(!el.live_options_ok);
@@ -491,6 +498,9 @@ fn t20_invalid_monetary() {
         signal_expired: false,
         duplicate_position: false,
         trading_restricted: false,
+        quantity: None,
+        account_affordability_ok: None,
+        contract_expired: false,
         evaluation_clock: Utc::now(),
     });
     assert!(el.codes.contains(&RiskReasonCode::InvalidMonetaryValue));
@@ -540,10 +550,7 @@ fn t14_signal_expiration_entry_state() {
         lifecycle: SetupLifecycle::ConfirmedResearch,
         trigger_candle_time: candles[0].time - 10_000,
         trigger_close: 100.0,
-        supporting_evidence: vec![EvidenceItem {
-            text: "old".into(),
-            kind: "t".into(),
-        }],
+        supporting_evidence: vec![EvidenceItem::new("old", "t", Default::default())],
         contradicting_evidence: vec![],
         price_levels: vec![],
         volume_confirmed: None,
@@ -583,6 +590,8 @@ fn t21_ai_failure_does_not_break_quant() {
             quote_age_secs: Some(5),
             options_quotes_verified: false,
             signal_max_age_secs: 7200,
+            persist: true,
+            optional_m1: None,
         },
         None,
     );

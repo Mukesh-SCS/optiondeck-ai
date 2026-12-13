@@ -9,7 +9,10 @@ use crate::mtf::MultiTimeframeContext;
 use crate::regime::{MarketRegime, RegimeReport};
 use crate::risk_gate::LiveEligibility;
 use crate::scanner::ScanHit;
-use crate::schemas::{Direction, DirectionalState, EvidenceItem};
+use crate::schemas::{
+    partition_evidence, Direction, DirectionalState, EvidenceClassification, EvidenceItem,
+    SetupLifecycle,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DecisionSnapshot {
@@ -46,19 +49,34 @@ pub fn evaluate_decision(
     let mut supporting = Vec::new();
     let mut contradicting = Vec::new();
     let mut missing = mtf.missing.clone();
-    supporting.extend(regime.evidence.clone());
-    supporting.extend(mtf.evidence.clone());
+    partition_evidence(
+        regime.evidence.clone(),
+        &mut supporting,
+        &mut contradicting,
+        &mut missing,
+    );
+    partition_evidence(
+        mtf.evidence.clone(),
+        &mut supporting,
+        &mut contradicting,
+        &mut missing,
+    );
     supporting.extend(entry.supporting_evidence.clone());
     contradicting.extend(entry.contradicting_evidence.clone());
 
-    let call_setup = hits
+    let mut call_setup = hits
         .iter()
         .find(|h| h.direction == Direction::Bullish)
         .cloned();
-    let put_setup = hits
+    let mut put_setup = hits
         .iter()
         .find(|h| h.direction == Direction::Bearish)
         .cloned();
+
+    // Align displayed setup lifecycle with entry terminal states so the UI does not
+    // show CONFIRMED_RESEARCH next to an EXPIRED entry for the same signal_id.
+    align_setup_lifecycle_with_entry(&mut call_setup, entry);
+    align_setup_lifecycle_with_entry(&mut put_setup, entry);
 
     let conflict_explanation: Option<String> = if call_setup.is_some() && put_setup.is_some() {
         Some(
@@ -70,12 +88,16 @@ pub fn evaluate_decision(
     };
 
     if let Some(ref c) = conflict_explanation {
-        contradicting.push(EvidenceItem {
-            text: c.clone(),
-            kind: "conflict".into(),
-        });
+        contradicting.push(EvidenceItem::new(
+            c.clone(),
+            "conflict",
+            EvidenceClassification::Contradicting,
+        ));
     }
 
+    // Directional research is independent of live options eligibility.
+    // BLOCKED is reserved for research that cannot run (provider/unavailable).
+    // Closed session + STALE + expired signal → WAIT with live_options_eligibility=BLOCKED.
     let directional_state = if !eligibility.pass_research {
         DirectionalState::Blocked
     } else if conflict_explanation.is_some() {
@@ -124,5 +146,28 @@ pub fn evaluate_decision(
         evaluated_at: evaluation_clock,
         data_timestamp,
         conflict_explanation,
+    }
+}
+
+fn align_setup_lifecycle_with_entry(setup: &mut Option<ScanHit>, entry: &EntryEvaluation) {
+    let Some(hit) = setup.as_mut() else {
+        return;
+    };
+    let Some(sid) = entry.signal_id.as_ref() else {
+        return;
+    };
+    if &hit.signal_id != sid {
+        return;
+    }
+    match entry.state {
+        EntryState::Expired => {
+            hit.lifecycle = SetupLifecycle::Expired;
+            hit.setup_state = crate::scanner::SetupState::Rejected;
+        }
+        EntryState::Invalidated => {
+            hit.lifecycle = SetupLifecycle::Invalidated;
+            hit.setup_state = crate::scanner::SetupState::Rejected;
+        }
+        _ => {}
     }
 }

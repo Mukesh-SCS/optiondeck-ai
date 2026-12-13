@@ -212,8 +212,12 @@ impl AiProvider for OllamaProvider {
             "You are the OptionDesk AI {agent} agent. Analyze ONLY the supplied validated market context. \
              Never invent prices, timestamps, news, or probabilities. Never recommend live brokerage orders. \
              If data_state is STALE, UNAVAILABLE, or SIMULATED, state that clearly. \
-             Return JSON with keys: agent, market_bias (bullish|bearish|neutral), evidence (string[]), \
-             contradictions (string[]), uncertainties (string[]), data_timestamp (string|null), summary (string)."
+             CRITICAL: numerical_evidence contains Rust-computed comparisons. Quote those statements exactly. \
+             Do NOT recompute indicator comparisons (e.g. never claim RSI is above 50 if numerical_evidence says below). \
+             Put risk disclaimers in uncertainties, not contradictions. \
+             Return JSON with keys: agent, market_bias (bullish|bearish|neutral|uncertain|mixed), evidence (string[]), \
+             contradictions (string[]), uncertainties (string[]), data_timestamp (string|null), summary (string), \
+             supporting_evidence_ids (string[]), status (string)."
         );
         let user =
             serde_json::to_string(context).map_err(|e| AiError::InvalidResponse(e.to_string()))?;
@@ -227,6 +231,40 @@ impl AiProvider for OllamaProvider {
         if analysis.data_timestamp.is_none() {
             analysis.data_timestamp = context.data_timestamp;
         }
+        let (ev, contra, rejected) = crate::grounding::sanitize_agent_evidence(
+            analysis.evidence,
+            analysis.contradictions,
+            &context.numerical_evidence,
+        );
+        analysis.evidence = ev;
+        analysis.contradictions = contra;
+        analysis.rejected_claims = rejected;
+        if analysis.status.is_empty() {
+            analysis.status = "completed".into();
+        }
+        if !analysis.rejected_claims.is_empty() {
+            // Prefer deterministic summary when numerical grounding fails
+            let det: String = context
+                .numerical_evidence
+                .iter()
+                .map(|e| e.statement.as_str())
+                .collect::<Vec<_>>()
+                .join("; ");
+            if !det.is_empty() {
+                analysis.summary = format!(
+                    "Deterministic summary (AI numerical claims rejected): {det}. Original AI summary retained as uncertain."
+                );
+                analysis
+                    .uncertainties
+                    .push("One or more AI numerical claims failed grounding validation".into());
+            }
+        }
+        analysis.supporting_evidence_ids.extend(
+            context
+                .numerical_evidence
+                .iter()
+                .map(|e| e.evidence_id.clone()),
+        );
         Ok((analysis, latency))
     }
 

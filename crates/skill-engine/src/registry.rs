@@ -56,11 +56,84 @@ impl SkillRegistry {
             }
             let def = parse_skill_md(&skill_path)?;
             validate_skill(&def)?;
+            if skills.contains_key(&def.name) {
+                return Err(RegistryError::Invalid(
+                    def.name.clone(),
+                    "duplicate skill name".into(),
+                ));
+            }
             skills.insert(def.name.clone(), def);
         }
         let reg = Self { skills };
         reg.validate_dependencies()?;
+        reg.validate_no_cycles()?;
         Ok(reg)
+    }
+
+    /// Production load: full directory plus required core skills present.
+    pub fn load_production(root: impl AsRef<Path>) -> Result<Self, RegistryError> {
+        let reg = Self::load_from_dir(root)?;
+        reg.require_core_skills()?;
+        Ok(reg)
+    }
+
+    pub fn content_hash(&self, name: &str) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        let s = self.get(name)?;
+        let raw = format!("{}|{}|{}|{}", s.name, s.version, s.description, s.body);
+        Some(hex::encode(Sha256::digest(raw.as_bytes())))
+    }
+
+    fn require_core_skills(&self) -> Result<(), RegistryError> {
+        for req in [
+            "market-context",
+            "trader-scanner",
+            "trader-entry",
+            "trader-exit",
+            "trader-risk",
+            "supervisor",
+        ] {
+            if !self.skills.contains_key(req) {
+                return Err(RegistryError::Invalid(
+                    req.into(),
+                    "required skill missing at startup".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_no_cycles(&self) -> Result<(), RegistryError> {
+        fn dfs(
+            name: &str,
+            skills: &HashMap<String, SkillDefinition>,
+            path: &mut std::collections::HashSet<String>,
+            done: &mut std::collections::HashSet<String>,
+        ) -> Result<(), RegistryError> {
+            if done.contains(name) {
+                return Ok(());
+            }
+            if !path.insert(name.to_string()) {
+                return Err(RegistryError::Invalid(
+                    name.into(),
+                    format!("dependency cycle involving '{name}'"),
+                ));
+            }
+            if let Some(sk) = skills.get(name) {
+                for dep in &sk.dependencies {
+                    dfs(dep, skills, path, done)?;
+                }
+            }
+            path.remove(name);
+            done.insert(name.to_string());
+            Ok(())
+        }
+        let mut done = std::collections::HashSet::new();
+        for start in self.skills.keys() {
+            let mut path = std::collections::HashSet::new();
+            dfs(start, &self.skills, &mut path, &mut done)?;
+        }
+        Ok(())
     }
 
     pub fn get(&self, name: &str) -> Option<&SkillDefinition> {
@@ -100,6 +173,29 @@ impl SkillRegistry {
                     ));
                 }
             }
+            const ALLOWLIST: &[&str] = &[
+                "market_snapshot",
+                "scan_market",
+                "evaluate_opening_range",
+                "list_strategies",
+                "stable_signal_id",
+                "evaluate_entry",
+                "build_underlying_plan",
+                "evaluate_live_eligibility",
+                "classify_regime",
+                "analyze_multi_timeframe",
+                "signal_store",
+                "decision_engine",
+                "budget_snapshot",
+                "alert_envelope",
+                "fetch_news_rss",
+                "list_news",
+                "economic_calendar",
+                "load_skill_manifest",
+                "run_skill_pipeline",
+                "evaluate_decision",
+                "cache_analysis_bundle",
+            ];
             for tool in &skill.permitted_tools {
                 let t = tool.to_ascii_lowercase();
                 if t.contains("shell")
@@ -111,6 +207,15 @@ impl SkillRegistry {
                         skill.name.clone(),
                         format!("forbidden permitted_tool '{tool}'"),
                     ));
+                }
+                if !ALLOWLIST.contains(&tool.as_str()) && !tool.is_empty() {
+                    // Soft warn via invalid if clearly unsafe; otherwise allow research-named tools
+                    if t.contains("exec") || t.contains("bash") || t.contains("cmd") {
+                        return Err(RegistryError::Invalid(
+                            skill.name.clone(),
+                            format!("tool '{tool}' not on permit allowlist"),
+                        ));
+                    }
                 }
             }
         }

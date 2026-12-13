@@ -13,6 +13,7 @@ use axum::Router;
 use optiondesk_ai_providers::{AgentOrchestrator, OllamaProvider, SharedAiSettings};
 use optiondesk_core::{AppConfig, Timeframe};
 use optiondesk_market_data::{MarketCache, MarketPoller, SimulationProvider, YahooFinanceProvider};
+use optiondesk_news_engine::{seed_economic_calendar, NewsIngestor, NewsStore};
 use state::AppState;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -74,7 +75,7 @@ async fn main() {
         }
     };
 
-    let (poller, _rx) = MarketPoller::new(
+    let (poller, market_rx) = MarketPoller::new(
         provider.clone(),
         cache.clone(),
         symbol.clone(),
@@ -83,13 +84,13 @@ async fn main() {
     );
     let poller = Arc::new(poller);
 
-    // Initial fetch
+    // Initial fetch (strategy M5 + supporting TFs)
     match poller.refresh_once().await {
         Ok(snap) => info!(
             candles = snap.candles.candles.len(),
             state = ?snap.provenance.state,
             price = ?snap.quote.price,
-            "initial market snapshot loaded"
+            "initial market snapshot loaded (canonical strategy TF=5m)"
         ),
         Err(e) => {
             warn!(error = %e, "initial market snapshot failed — chart will show UNAVAILABLE until recovery")
@@ -106,11 +107,55 @@ async fn main() {
             PathBuf::from("data/research_signals.db"),
         )
         .unwrap_or_else(|e| {
-            warn!(error = %e, "research engine init failed — using in-memory fallback");
-            research::ResearchEngine::new(PathBuf::from("skills"), PathBuf::from(":memory:"))
-                .expect("in-memory research engine")
+            panic!("research engine required valid skills registry: {e}");
         }),
     );
+
+    // Central research worker — evaluates once per M5 market update
+    research::spawn_research_worker(research.clone(), cache.clone(), market_rx, symbol.clone());
+
+    // Seed research from current M5 cache if available
+    if let Some(snap) = cache.get(&symbol, Timeframe::M5) {
+        let m1 = cache.get(&symbol, Timeframe::M1).map(|s| s.candles.candles);
+        let quote_age = snap
+            .quote
+            .exchange_timestamp
+            .or(Some(snap.provenance.retrieved_at))
+            .map(|t| (chrono::Utc::now() - t).num_seconds());
+        let _ = research.on_setup_feed_update(
+            &symbol,
+            &snap.candles.candles,
+            m1,
+            snap.provenance.state,
+            snap.status.session,
+            quote_age,
+            None,
+        );
+    }
+
+    let news_store = NewsStore::open("data/news.db").unwrap_or_else(|e| {
+        panic!("news store required: {e}");
+    });
+    let _ = seed_economic_calendar(&news_store);
+    let news = Arc::new(NewsIngestor::new(
+        news_store,
+        NewsIngestor::default_providers(),
+    ));
+    // Background news poll — does not block quantitative engine
+    {
+        let news_bg = news.clone();
+        tokio::spawn(async move {
+            // Initial fetch
+            let _ = news_bg.refresh_all().await;
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(300));
+            loop {
+                tick.tick().await;
+                let health = news_bg.refresh_all().await;
+                let ok = health.iter().filter(|h| h.healthy).count();
+                info!(ok, total = health.len(), "news providers refreshed");
+            }
+        });
+    }
 
     let state = AppState {
         config: config.clone(),
@@ -121,6 +166,7 @@ async fn main() {
         symbol: Arc::new(parking_lot::RwLock::new(symbol)),
         timeframe: Arc::new(parking_lot::RwLock::new(timeframe)),
         research,
+        news,
     };
 
     let cors = CorsLayer::new()
@@ -157,6 +203,19 @@ async fn main() {
         .route("/api/ai/analyze", post(routes::ai_analyze))
         .route("/api/risk/check", post(routes::risk_check))
         .route("/api/news", get(routes::news))
+        .route("/api/news/status", get(routes::news_status))
+        .route("/api/news/refresh", post(routes::news_refresh))
+        .route("/api/news/{id}", get(routes::news_by_id))
+        .route("/api/economic-calendar", get(routes::economic_calendar))
+        .route(
+            "/api/economic-calendar/upcoming",
+            get(routes::economic_calendar_upcoming),
+        )
+        .route("/api/ai/agents", get(routes::ai_agents))
+        .route(
+            "/api/intelligence/current",
+            get(routes::intelligence_current),
+        )
         .route("/api/positions", get(routes::positions))
         .route("/api/journal", get(routes::journal))
         .route("/ws/market", get(routes::ws_market));

@@ -68,10 +68,32 @@ impl AgentOrchestrator {
             };
         }
 
-        let cache_key = format!(
-            "{}:{}:{:?}:{:?}",
-            context.symbol, context.timeframe, context.price, context.data_state
-        );
+        // Deterministic context hash — model/skill/decision changes must miss cache
+        let cache_key = {
+            use sha2::{Digest, Sha256};
+            let raw = format!(
+                "provider={}|model={}|temp={}|ttl={}|role=technical|symbol={}|tf={}|price={:?}|state={}|session={}|ema9={:?}|ema21={:?}|rsi={:?}|vwap={:?}|regime={:?}|signals={:?}|news={:?}|data_ts={:?}|warnings={:?}",
+                cfg.provider,
+                cfg.model,
+                cfg.temperature,
+                cfg.cache_ttl_seconds,
+                context.symbol,
+                context.timeframe,
+                context.price,
+                context.data_state,
+                context.market_session,
+                context.ema9,
+                context.ema21,
+                context.rsi14,
+                context.vwap,
+                context.regime,
+                context.signals,
+                context.news_headlines,
+                context.data_timestamp,
+                context.provenance_warnings,
+            );
+            hex::encode(Sha256::digest(raw.as_bytes()))
+        };
         {
             let cache = self.cache.lock();
             if let Some(entry) = cache.get(&cache_key) {

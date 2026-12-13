@@ -4,7 +4,7 @@ use optiondesk_core::Candle;
 use optiondesk_indicators::{atr, ema, session_vwap};
 use serde::{Deserialize, Serialize};
 
-use crate::schemas::EvidenceItem;
+use crate::schemas::{EvidenceClassification, EvidenceItem};
 
 pub const REGIME_RULES_VERSION: &str = "1.0.0";
 
@@ -40,10 +40,11 @@ pub fn classify_regime_detailed(candles: &[Candle]) -> RegimeReport {
         return RegimeReport {
             regime: MarketRegime::InsufficientData,
             rules_version: REGIME_RULES_VERSION.into(),
-            evidence: vec![EvidenceItem {
-                text: format!("need >=30 candles, have {}", candles.len()),
-                kind: "data".into(),
-            }],
+            evidence: vec![EvidenceItem::new(
+                format!("need >=30 candles, have {}", candles.len()),
+                "data",
+                EvidenceClassification::MissingConfirmation,
+            )],
             scores: RegimeScores::default(),
         };
     }
@@ -73,27 +74,45 @@ pub fn classify_regime_detailed(candles: &[Candle]) -> RegimeReport {
         evidence.push(ev(
             &format!("EMA9 {e9:.2} > EMA21 {e21:.2} with rising slope"),
             "ema",
+            EvidenceClassification::Supporting,
         ));
     } else if e9 < e21 * 0.9995 && e9 < e9_prev {
         scores.ema_alignment = -2;
         evidence.push(ev(
             &format!("EMA9 {e9:.2} < EMA21 {e21:.2} with falling slope"),
             "ema",
+            EvidenceClassification::Supporting,
         ));
     } else {
-        evidence.push(ev("EMA alignment mixed / flat", "ema"));
+        evidence.push(ev(
+            "EMA alignment mixed / flat",
+            "ema",
+            EvidenceClassification::Uncertainty,
+        ));
     }
 
     // Market structure HH/HL or LH/LL
     let (hh_hl, lh_ll) = structure_bias(candles, 20);
     if hh_hl {
         scores.structure = 2;
-        evidence.push(ev("higher highs and higher lows in lookback", "structure"));
+        evidence.push(ev(
+            "higher highs and higher lows in lookback",
+            "structure",
+            EvidenceClassification::Supporting,
+        ));
     } else if lh_ll {
         scores.structure = -2;
-        evidence.push(ev("lower highs and lower lows in lookback", "structure"));
+        evidence.push(ev(
+            "lower highs and lower lows in lookback",
+            "structure",
+            EvidenceClassification::Supporting,
+        ));
     } else {
-        evidence.push(ev("no clear HH/HL or LH/LL structure", "structure"));
+        evidence.push(ev(
+            "no clear HH/HL or LH/LL structure",
+            "structure",
+            EvidenceClassification::Contextual,
+        ));
     }
 
     // VWAP positioning (one factor, not sole)
@@ -103,12 +122,14 @@ pub fn classify_regime_detailed(candles: &[Candle]) -> RegimeReport {
             evidence.push(ev(
                 &format!("price {price:.2} above session VWAP {v:.2}"),
                 "vwap",
+                EvidenceClassification::Supporting,
             ));
         } else if price < v * 0.9995 {
             scores.vwap_bias = -1;
             evidence.push(ev(
                 &format!("price {price:.2} below session VWAP {v:.2}"),
                 "vwap",
+                EvidenceClassification::Supporting,
             ));
         }
     }
@@ -120,9 +141,14 @@ pub fn classify_regime_detailed(candles: &[Candle]) -> RegimeReport {
         evidence.push(ev(
             &format!("ATR/price {atr_pct:.4} > 1.2% → high volatility"),
             "atr",
+            EvidenceClassification::Contextual,
         ));
     } else {
-        evidence.push(ev(&format!("ATR/price {atr_pct:.4}"), "atr"));
+        evidence.push(ev(
+            &format!("ATR/price {atr_pct:.4}"),
+            "atr",
+            EvidenceClassification::Contextual,
+        ));
     }
 
     // Directional persistence (last 8 closes)
@@ -132,10 +158,18 @@ pub fn classify_regime_detailed(candles: &[Candle]) -> RegimeReport {
         .count();
     if ups >= 6 {
         scores.persistence = 1;
-        evidence.push(ev("6+/7 up closes (persistence)", "persist"));
+        evidence.push(ev(
+            "6+/7 up closes (persistence)",
+            "persist",
+            EvidenceClassification::Supporting,
+        ));
     } else if ups <= 1 {
         scores.persistence = -1;
-        evidence.push(ev("<=1/7 up closes (persistence)", "persist"));
+        evidence.push(ev(
+            "<=1/7 up closes (persistence)",
+            "persist",
+            EvidenceClassification::Supporting,
+        ));
     }
 
     let bull = scores.ema_alignment + scores.structure + scores.vwap_bias + scores.persistence;
@@ -154,6 +188,7 @@ pub fn classify_regime_detailed(candles: &[Candle]) -> RegimeReport {
     evidence.push(ev(
         &format!("composite bull_score={bull} (rules {REGIME_RULES_VERSION})"),
         "score",
+        EvidenceClassification::Contextual,
     ));
 
     RegimeReport {
@@ -168,16 +203,13 @@ fn insufficient(msg: &str) -> RegimeReport {
     RegimeReport {
         regime: MarketRegime::InsufficientData,
         rules_version: REGIME_RULES_VERSION.into(),
-        evidence: vec![ev(msg, "data")],
+        evidence: vec![ev(msg, "data", EvidenceClassification::MissingConfirmation)],
         scores: RegimeScores::default(),
     }
 }
 
-fn ev(text: &str, kind: &str) -> EvidenceItem {
-    EvidenceItem {
-        text: text.into(),
-        kind: kind.into(),
-    }
+fn ev(text: &str, kind: &str, classification: EvidenceClassification) -> EvidenceItem {
+    EvidenceItem::new(text, kind, classification)
 }
 
 fn structure_bias(candles: &[Candle], lookback: usize) -> (bool, bool) {

@@ -8,11 +8,16 @@ Local-first SPY options **research** terminal. Rust/Axum backend + React trading
 
 - Yahoo Finance historical/latest SPY OHLCV (API-key-free, typically delayed)
 - Backend-owned polling + in-memory cache (browsers never hit Yahoo)
-- WebSocket `market.snapshot` updates
-- React terminal with TradingView Lightweight Charts (1m–1D)
-- EMA 9/21/50, VWAP, RSI, MACD, volume overlays from real candles
-- Deterministic bullish/bearish research setups + risk guardian
-- Ollama (`qwen3:4b-instruct` default) analyzing **validated** snapshots
+- WebSocket `market.snapshot` updates with reconnect + revision gating
+- Professional trading terminal (resizable layout, market bar, decision workspace)
+- TradingView Lightweight Charts 5.3 — incremental updates, RSI/MACD panes, markers, plan levels
+- Chart timeframe independent of canonical **5m** strategy feed
+- EMA 9/21/50, SMA 200, session VWAP, Bollinger, OR/session levels from **Rust** series
+- Deterministic research setups, immutable plans, SQLite signal history, risk guardian
+- Trader Skill workflow inspector + structured Ollama explanations
+- In-app alerts + local workspace persistence (drawings, overlays, pane sizes)
+- Market news ingestion (Fed RSS + Yahoo SPY), economic calendar seed, News + AI Intelligence pages
+- Numerical AI grounding (rejects false indicator comparisons); multi-agent role skills
 - Honest data states: `DELAYED` / `STALE` / `HISTORICAL` / `UNAVAILABLE` / `SIMULATED` (never silent synthetic fallback)
 
 ## Prerequisites (Windows / PowerShell)
@@ -43,6 +48,8 @@ Or serve the built UI from the Rust server after `npm run build` in `apps/web` (
 cargo test --workspace
 cd apps\web
 npm run typecheck
+npm run lint
+npm test
 npm run build
 ```
 
@@ -58,4 +65,14 @@ Set `MARKET_DATA_MODE=simulated` only for explicit fixture mode (never the defau
 
 - `docs/IMPLEMENTATION_PLAN.md`
 - `docs/PROGRESS.md`
+- `docs/M2C_TRADING_TERMINAL.md`
+- `docs/M2D_MARKET_INTELLIGENCE.md`
+- `docs/NEWS_PROVIDERS.md`
+- `docs/ECONOMIC_CALENDAR.md`
+- `docs/AGENT_ORCHESTRATION.md`
+- `docs/AI_MODEL_BENCHMARK.md`
+- `docs/FRONTEND_ARCHITECTURE.md`
+- `docs/CHART_FEATURES.md`
+- `docs/UI_TEST_REPORT.md`
+- `docs/VALIDATION_REPORT.md`
 - `docs/UPSTREAM_INTEGRATION.md`
