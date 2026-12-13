@@ -1,3 +1,4 @@
+import { fetchWorkspacePrefs, saveWorkspacePrefs } from '../lib/api'
 import type { OverlayToggles, Timeframe } from '../types'
 
 const KEY = 'optiondesk.workspace.v1'
@@ -70,21 +71,41 @@ export const defaultWorkspace: WorkspacePrefs = {
   },
 }
 
+function mergePrefs(parsed: Partial<WorkspacePrefs>): WorkspacePrefs {
+  return {
+    ...defaultWorkspace,
+    ...parsed,
+    overlays: { ...defaultOverlays, ...parsed.overlays },
+    alertPrefs: { ...defaultWorkspace.alertPrefs, ...parsed.alertPrefs },
+    drawings: Array.isArray(parsed.drawings) ? parsed.drawings : [],
+  }
+}
+
+/** Synchronous local fallback (Vite / offline). Prefer loadWorkspaceAsync on boot. */
 export function loadWorkspace(): WorkspacePrefs {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return { ...defaultWorkspace, overlays: { ...defaultOverlays } }
     const parsed = JSON.parse(raw) as Partial<WorkspacePrefs>
-    return {
-      ...defaultWorkspace,
-      ...parsed,
-      overlays: { ...defaultOverlays, ...parsed.overlays },
-      alertPrefs: { ...defaultWorkspace.alertPrefs, ...parsed.alertPrefs },
-      drawings: Array.isArray(parsed.drawings) ? parsed.drawings : [],
-    }
+    return mergePrefs(parsed)
   } catch {
     return { ...defaultWorkspace, overlays: { ...defaultOverlays } }
   }
+}
+
+/** Load from AppData-backed API first (survives ephemeral desktop ports), then localStorage. */
+export async function loadWorkspaceAsync(): Promise<WorkspacePrefs> {
+  const remote = await fetchWorkspacePrefs()
+  if (remote && typeof remote === 'object') {
+    const merged = mergePrefs(remote as Partial<WorkspacePrefs>)
+    try {
+      localStorage.setItem(KEY, JSON.stringify(merged))
+    } catch {
+      /* ignore */
+    }
+    return merged
+  }
+  return loadWorkspace()
 }
 
 export function saveWorkspace(prefs: WorkspacePrefs) {
@@ -93,4 +114,7 @@ export function saveWorkspace(prefs: WorkspacePrefs) {
   } catch {
     /* quota / private mode */
   }
+  void saveWorkspacePrefs(prefs).catch(() => {
+    /* API may be unavailable during early boot */
+  })
 }

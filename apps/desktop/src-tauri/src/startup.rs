@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use optiondesk_server::{acquire_instance_lock, release_instance_lock, serve, ServerPaths};
+use optiondesk_server::{serve, InstanceLock, ServerPaths};
 use parking_lot::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -64,7 +64,7 @@ pub struct BackendState {
     pub addr: std::net::SocketAddr,
     pub shutdown_tx: oneshot::Sender<()>,
     #[allow(dead_code)]
-    pub _lock: std::fs::File,
+    pub _lock: InstanceLock,
 }
 
 fn set_step(status: &Arc<Mutex<StartupStatus>>, id: &str, state: &str, detail: &str) {
@@ -150,9 +150,14 @@ pub async fn boot_backend(
     );
     let _ = app.emit("startup", status.lock().clone());
 
-    let lock = match acquire_instance_lock(&data_dir) {
+    let lock = match InstanceLock::acquire(&data_dir) {
         Ok(f) => {
-            set_step(&status, "lock", "ok", "exclusive instance lock acquired");
+            set_step(
+                &status,
+                "lock",
+                "ok",
+                "process-owned exclusive lock acquired (auto-released on crash)",
+            );
             f
         }
         Err(e) => {
@@ -197,7 +202,6 @@ pub async fn boot_backend(
     let running = match serve(paths).await {
         Ok(r) => r,
         Err(e) => {
-            release_instance_lock(&data_dir);
             fail(&status, e.clone());
             return Err(e);
         }
@@ -239,7 +243,11 @@ pub async fn boot_backend(
     }
     let _ = app.emit("startup", status.lock().clone());
 
-    let url = format!("http://{}/", running.addr);
+    let url = format!(
+        "http://{}/?desk_token={}",
+        running.addr,
+        urlencoding_token(&running.session_token)
+    );
     *backend_slot.lock() = Some(BackendState {
         addr: running.addr,
         shutdown_tx: running.shutdown_tx,
@@ -304,6 +312,15 @@ async fn detect_ollama() -> bool {
 
 fn first_existing(paths: &[PathBuf]) -> Option<PathBuf> {
     paths.iter().find(|p| p.exists()).cloned()
+}
+
+fn urlencoding_token(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'A'..='Z' | 'a'..='z' | '0'..='9' | '-' | '_' | '.' | '~' => c.to_string(),
+            c => format!("%{:02X}", c as u32),
+        })
+        .collect()
 }
 
 pub fn splash_html() -> String {

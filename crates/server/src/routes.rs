@@ -205,7 +205,67 @@ pub async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
             "lag_recoveries": research.lag_recoveries,
             "persistence_degraded": research.persistence_degraded,
         },
+        "session_token_required": state.require_session_token,
+        "forward_test_log": state.forward_log.path_hint(),
+        "data_dir": state.data_dir.display().to_string(),
+        "version": env!("CARGO_PKG_VERSION"),
         "note": "Yahoo Finance is delayed/unofficial — never classified as verified LIVE",
+    }))
+}
+
+pub async fn session_bootstrap(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<serde_json::Value>, axum::http::StatusCode> {
+    if !crate::security::host_is_loopback(&headers) {
+        return Err(axum::http::StatusCode::FORBIDDEN);
+    }
+    if !crate::security::origin_allowed(&headers, &state.allowed_origins) {
+        return Err(axum::http::StatusCode::FORBIDDEN);
+    }
+    Ok(Json(json!({
+        "token": state.session_token.as_str(),
+        "header": crate::security::SESSION_HEADER,
+        "note": "Per-instance token for mutating APIs and WebSocket; do not share"
+    })))
+}
+
+pub async fn workspace_get(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let path = state.data_dir.join("workspace_prefs.json");
+    match std::fs::read_to_string(&path) {
+        Ok(raw) => match serde_json::from_str::<Value>(&raw) {
+            Ok(v) => Json(json!({ "ok": true, "prefs": v, "source": "appdata" })),
+            Err(e) => Json(json!({ "ok": false, "error": e.to_string(), "prefs": null })),
+        },
+        Err(_) => Json(json!({ "ok": true, "prefs": null, "source": "defaults" })),
+    }
+}
+
+pub async fn workspace_put(
+    State(state): State<AppState>,
+    Json(body): Json<Value>,
+) -> Json<serde_json::Value> {
+    let path = state.data_dir.join("workspace_prefs.json");
+    match serde_json::to_string_pretty(&body) {
+        Ok(raw) => match std::fs::write(&path, raw) {
+            Ok(()) => {
+                state.forward_log.append(
+                    "workspace.saved",
+                    json!({ "path": path.display().to_string() }),
+                );
+                Json(json!({ "ok": true, "path": path.display().to_string() }))
+            }
+            Err(e) => Json(json!({ "ok": false, "error": e.to_string() })),
+        },
+        Err(e) => Json(json!({ "ok": false, "error": e.to_string() })),
+    }
+}
+
+pub async fn forward_test_status(State(state): State<AppState>) -> Json<serde_json::Value> {
+    Json(json!({
+        "ok": true,
+        "log_path": state.forward_log.path_hint(),
+        "note": "Append-only JSONL of research decisions and provider quality; not rewritten after the fact"
     }))
 }
 
@@ -902,10 +962,6 @@ pub async fn journal() -> Json<serde_json::Value> {
     unimplemented_endpoint("/api/journal").await
 }
 
-pub async fn ws_market(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_ws(socket, state))
-}
-
 async fn send_ws_text(
     sender: &mut futures_util::stream::SplitSink<WebSocket, Message>,
     value: Value,
@@ -914,6 +970,20 @@ async fn send_ws_text(
         Ok(s) => sender.send(Message::Text(s.into())).await.is_ok(),
         Err(_) => false,
     }
+}
+
+pub async fn ws_market(
+    ws: WebSocketUpgrade,
+    State(state): State<AppState>,
+    req: axum::http::Request<axum::body::Body>,
+) -> impl IntoResponse {
+    let headers = req.headers().clone();
+    let query = req.uri().query().map(|s| s.to_string());
+    if let Err(status) = crate::security::validate_ws_upgrade(&headers, query.as_deref(), &state) {
+        return status.into_response();
+    }
+    ws.on_upgrade(move |socket| handle_ws(socket, state))
+        .into_response()
 }
 
 async fn handle_ws(socket: WebSocket, state: AppState) {

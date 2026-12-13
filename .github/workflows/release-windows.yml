@@ -20,29 +20,53 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  GIT_DEFAULT_HASH: sha256
 
 jobs:
   build-windows:
     name: Build Windows NSIS
     runs-on: windows-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.3
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           fetch-depth: 0
 
-      - name: Resolve version
+      - name: Verify repository checkout
+        shell: pwsh
+        run: |
+          git --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Git unavailable"
+          }
+
+          $format = (git rev-parse --show-object-format).Trim()
+          if ($LASTEXITCODE -ne 0 -or $format -ne "sha256") {
+            throw "Unexpected Git object format: $format"
+          }
+
+          $commit = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) {
+            throw "Unable to resolve commit"
+          }
+
+          Write-Host "Repository object format: $format"
+          Write-Host "Checked out commit: $commit"
+          Write-Host "Expected commit: $env:GITHUB_SHA"
+
+          if ($commit -ne $env:GITHUB_SHA) {
+            throw "Checked-out commit does not match workflow commit"
+          }
+
+      - name: Resolve version from project metadata
         id: ver
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_TYPE -eq "tag") {
-            $v = $env:GITHUB_REF_NAME.TrimStart("v")
-          } else {
-            $v = "0.2.0-beta.1"
-          }
-          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "git_sha=$($env:GITHUB_SHA.Substring(0,7))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "version=$v"
+          $ErrorActionPreference = "Stop"
+          ./scripts/resolve-version.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -53,9 +77,7 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            . -> target
-            apps/desktop/src-tauri -> target
+          workspaces: ". -> target"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -66,112 +88,116 @@ jobs:
             apps/web/package-lock.json
             apps/desktop/package-lock.json
 
-      - name: WebView2 / NSIS prerequisites
-        shell: pwsh
-        run: |
-          Write-Host "Windows runner includes WebView2 bootstrapper support via Tauri NSIS config"
-
       - name: Install frontend deps
         working-directory: apps/web
-        run: npm ci
-
-      - name: Rust format
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Rust tests
-        run: cargo test --workspace --locked
-
-      - name: Frontend checks
-        working-directory: apps/web
-        run: |
-          npm run typecheck
-          npm run lint
-          npm test
-          npm run build
-
-      - name: Sync desktop resources
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Rust format
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Clippy
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Rust tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --workspace --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Frontend checks + production build
+        working-directory: apps/web
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm run typecheck; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run lint; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist/index.html")) { throw "missing dist/index.html" }
+          $assets = Get-ChildItem dist -Recurse -Include *.js,*.mjs,*.css
+          if ($assets.Count -lt 2) { throw "frontend bundle incomplete" }
+          Write-Host "Built $($assets.Count) JS/CSS assets"
+
+      - name: Sync desktop resources (requires built frontend)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
           ./scripts/sync-desktop-resources.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $webRes = "apps/desktop/src-tauri/resources/web"
+          if (-not (Test-Path "$webRes/index.html")) { throw "resources/web/index.html missing" }
+          $resAssets = Get-ChildItem $webRes -Recurse -Include *.js,*.mjs,*.css
+          if ($resAssets.Count -lt 2) { throw "bundled frontend assets missing under resources/web" }
 
       - name: Install desktop CLI deps
         working-directory: apps/desktop
-        run: npm ci
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build Tauri NSIS installer
         working-directory: apps/desktop
+        shell: pwsh
         env:
           OPTIONDESK_GIT_SHA: ${{ steps.ver.outputs.git_sha }}
-          TAURI_CONFIG: src-tauri/tauri.conf.json
-        run: npm run build:nsis
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Skip redundant beforeBuild frontend rebuild — already synced
+          $env:TAURI_SKIP_BEFORE_BUILD = "1"
+          npm run build:nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Locate installer
+      - name: Collect fresh installer + checksums
         id: artifact
         shell: pwsh
         run: |
-          $bundle = Get-ChildItem -Path "apps/desktop/src-tauri/target/release/bundle/nsis" -Filter "*.exe" -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          if (-not $bundle) {
-            $bundle = Get-ChildItem -Path "target/release/bundle/nsis" -Filter "*.exe" -Recurse -ErrorAction SilentlyContinue |
-              Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          }
-          if (-not $bundle) {
-            Write-Error "NSIS installer not found — refusing to publish"
-            exit 1
-          }
-          $name = $bundle.Name
-          $dest = "dist-release"
-          New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Copy-Item $bundle.FullName "$dest/$name"
-          $hash = (Get-FileHash -Algorithm SHA256 $bundle.FullName).Hash.ToLower()
-          "OptionDesk AI Windows x64 NSIS`n$hash  $name`n" | Set-Content "$dest/SHA256SUMS.txt"
-          @"
-          # OptionDesk AI v$($env:GITHUB_REF_NAME)
+          $ErrorActionPreference = "Stop"
+          ./scripts/collect-release-artifacts.ps1 -Version "${{ steps.ver.outputs.version }}" -GitSha "${{ steps.ver.outputs.git_sha }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          Prerelease Windows installer for local SPY options research and paper trading.
-
-          ## Assets
-          - `$name` (NSIS setup)
-          - SHA256SUMS.txt
-
-          ## Notes
-          - Yahoo Finance data is delayed/unofficial — never treated as verified LIVE.
-          - Live brokerage execution is disabled.
-          - Ollama (`qwen3:4b-instruct`) is optional for AI explanations.
-          - Unsigned installer for personal beta — Windows SmartScreen may warn; do not disable Defender.
-          - This is not production-ready for real-money trading.
-
-          ## Install
-          1. Download the Setup.exe
-          2. Run the per-user NSIS installer
-          3. Launch OptionDesk AI from the Start menu
-          4. Optionally start Ollama with model `qwen3:4b-instruct`
-
-          Git SHA: ${{ steps.ver.outputs.git_sha }}
-          "@ | Set-Content "$dest/RELEASE_NOTES.md"
-          "installer=$dest/$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "installer_name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Installer: $($bundle.FullName)"
+      - name: Packaged application smoke test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          ./scripts/smoke-packaged-app.ps1 -InstallerPath (Get-Content dist-release/INSTALLER_PATH.txt -Raw).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: optiondesk-windows-x64
+          name: optiondesk-windows-x64-${{ steps.ver.outputs.version }}
           path: dist-release/*
           if-no-files-found: error
 
       - name: Publish GitHub prerelease
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+        if: >-
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+          (github.event_name == 'workflow_dispatch' && inputs.create_release)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
           name: OptionDesk AI v${{ steps.ver.outputs.version }}
           prerelease: true
           body_path: dist-release/RELEASE_NOTES.md
           files: |
-            dist-release/*
+            dist-release/*.exe
+            dist-release/SHA256SUMS.txt
+            dist-release/RELEASE_NOTES.md
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

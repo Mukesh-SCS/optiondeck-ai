@@ -16,14 +16,45 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -Dwarnings
+  GIT_DEFAULT_HASH: sha256
 
 jobs:
   rust:
     name: Rust workspace
     runs-on: windows-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.3
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 0
+
+      - name: Verify repository checkout
+        shell: pwsh
+        run: |
+          git --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Git unavailable"
+          }
+
+          $format = (git rev-parse --show-object-format).Trim()
+          if ($LASTEXITCODE -ne 0 -or $format -ne "sha256") {
+            throw "Unexpected Git object format: $format"
+          }
+
+          $commit = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) {
+            throw "Unable to resolve commit"
+          }
+
+          Write-Host "Repository object format: $format"
+          Write-Host "Checked out commit: $commit"
+          Write-Host "Expected commit: $env:GITHUB_SHA"
+
+          if ($commit -ne $env:GITHUB_SHA) {
+            throw "Checked-out commit does not match workflow commit"
+          }
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -36,16 +67,32 @@ jobs:
           workspaces: ". -> target"
 
       - name: Format
-        run: cargo fmt --all -- --check
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test
-        run: cargo test --workspace --locked
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --workspace --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build
-        run: cargo build --workspace --locked
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo build --workspace --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   frontend:
     name: Frontend
@@ -53,9 +100,41 @@ jobs:
     defaults:
       run:
         working-directory: apps/web
+        shell: pwsh
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.3
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 0
+
+      - name: Verify repository checkout
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          git --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Git unavailable"
+          }
+
+          $format = (git rev-parse --show-object-format).Trim()
+          if ($LASTEXITCODE -ne 0 -or $format -ne "sha256") {
+            throw "Unexpected Git object format: $format"
+          }
+
+          $commit = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) {
+            throw "Unable to resolve commit"
+          }
+
+          Write-Host "Repository object format: $format"
+          Write-Host "Checked out commit: $commit"
+          Write-Host "Expected commit: $env:GITHUB_SHA"
+
+          if ($commit -ne $env:GITHUB_SHA) {
+            throw "Checked-out commit does not match workflow commit"
+          }
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -65,16 +144,35 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
 
       - name: Install
-        run: npm ci
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Typecheck
-        run: npm run typecheck
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm run typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Lint
-        run: npm run lint
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm run lint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test
-        run: npm test
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build
-        run: npm run build
+      - name: Build and verify assets
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist/index.html")) { throw "missing dist/index.html" }
+          $js = Get-ChildItem dist -Recurse -Include *.js,*.mjs,*.css | Measure-Object
+          if ($js.Count -lt 2) { throw "frontend bundle incomplete: expected JS/CSS assets, found $($js.Count)" }
+          Write-Host "Frontend assets OK ($($js.Count) js/css files)"

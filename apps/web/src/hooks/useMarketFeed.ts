@@ -11,12 +11,8 @@ import {
   fetchTradePlans,
 } from '../lib/api'
 import { useMarketStore } from '../store/marketStore'
+import { wsUrl } from '../lib/session'
 import type { MarketSnapshotResponse, Timeframe } from '../types'
-
-function wsUrl() {
-  const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${proto}://${window.location.host}/ws/market`
-}
 
 async function refreshResearch() {
   const store = useMarketStore.getState()

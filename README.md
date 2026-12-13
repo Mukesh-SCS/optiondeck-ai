@@ -4,7 +4,7 @@ Local-first SPY options **research** terminal. Rust/Axum backend + React trading
 
 **Not financial advice. No automated brokerage orders. Live options recommendations stay blocked without verified contract quotes.**
 
-Version: **0.2.0-beta.1** (Monday market-testing prerelease target).
+Version: **0.2.0-beta.2** (Monday market-testing prerelease; do not rewrite `v0.2.0-beta.1`).
 
 ## Download (Windows)
 

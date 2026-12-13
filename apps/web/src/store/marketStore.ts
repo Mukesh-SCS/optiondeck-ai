@@ -113,6 +113,7 @@ interface MarketState {
   setOhlcvHover: (v: MarketState['ohlcvHover']) => void
   persistWorkspace: () => void
   restoreDefaults: () => void
+  hydrateWorkspace: (prefs: WorkspacePrefs) => void
 }
 
 const saved = loadWorkspace()
@@ -264,6 +265,21 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   setBottomTab: (bottomTab) => set({ bottomTab }),
   setOhlcvHover: (ohlcvHover) => set({ ohlcvHover }),
   persistWorkspace: () => saveWorkspace(workspaceSlice(get())),
+  hydrateWorkspace: (prefs) => {
+    set({
+      timeframe: prefs.timeframe,
+      overlays: { ...defaultOverlays, ...prefs.overlays },
+      showVolumePane: prefs.showVolumePane,
+      showRsiPane: prefs.showRsiPane,
+      showMacdPane: prefs.showMacdPane,
+      sidebarCollapsed: prefs.sidebarCollapsed,
+      rightWidth: prefs.rightWidth,
+      bottomHeight: prefs.bottomHeight,
+      followMarket: prefs.followMarket,
+      drawings: prefs.drawings,
+      alertPrefs: prefs.alertPrefs,
+    })
+  },
   restoreDefaults: () => {
     set({
       overlays: { ...defaultOverlays },

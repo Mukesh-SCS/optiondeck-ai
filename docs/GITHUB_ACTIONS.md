@@ -1,39 +1,19 @@
 # GitHub Actions
 
-## Workflows
+## Root cause (v0.2.0-beta.1)
 
-| Workflow | File | Purpose |
+| Run | Result | Actual cause |
 |---|---|---|
-| CI | `.github/workflows/ci.yml` | fmt, clippy, tests, frontend build on push/PR |
-| Release Windows | `.github/workflows/release-windows.yml` | NSIS installer + prerelease assets |
+| Release / Build Windows NSIS | failure at Checkout | `actions/checkout@v4` → `fatal: mismatched algorithms: client sha1; server sha256` |
+| CI / Rust + Frontend | failure at Checkout | `couldn't find remote ref` for 64-char SHA-256 commit |
 
-## CI
+Repository object format: **sha256** (`git rev-parse --show-object-format`).
 
-Runs on `windows-latest` for Rust and frontend jobs. Unit tests must not require live Yahoo, paid APIs or Ollama.
+## Fix
 
-## Release
+- `actions/checkout@v6.0.3` with `GIT_DEFAULT_HASH: sha256`
+- Post-checkout verification that object format is `sha256` and `HEAD == GITHUB_SHA` (full identifier, not truncated)
+- Frontend production assets verified before Tauri packaging
+- Native PowerShell failures propagate via `$LASTEXITCODE`
 
-Triggered by `v*` tags or manual `workflow_dispatch`.
-
-Produces:
-
-- NSIS Setup.exe
-- `SHA256SUMS.txt`
-- `RELEASE_NOTES.md`
-
-Publishes a **prerelease** only when the installer artifact exists.
-
-## Local parity
-
-```powershell
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-cargo build --workspace --locked
-cd apps/web; npm ci; npm run typecheck; npm run lint; npm test; npm run build
-.\scripts\build-desktop.ps1
-```
-
-## Signing
-
-Optional Authenticode signing via GitHub Actions secrets can be added later. Early betas may ship unsigned — document that fact; never claim a signature that was not verified.
+Do not rewrite tag `v0.2.0-beta.1`. Ship corrections as `v0.2.0-beta.2` after CI is green.

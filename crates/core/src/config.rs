@@ -94,15 +94,41 @@ impl Default for TradingConfig {
 #[serde(default)]
 pub struct ServerConfig {
     pub bind: String,
+    /// Comma-separated explicit browser origins (Vite / same-origin).
+    pub cors_origins: String,
+    /// Legacy single-origin field — merged into cors_origins when present.
+    #[serde(default)]
     pub cors_origin: String,
+    /// Require per-instance session token for mutating APIs and WebSockets.
+    pub require_session_token: bool,
 }
 
 impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             bind: "127.0.0.1:8080".into(),
-            cors_origin: "http://127.0.0.1:5173".into(),
+            cors_origins: "http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8080,http://localhost:8080"
+                .into(),
+            cors_origin: String::new(),
+            require_session_token: true,
         }
+    }
+}
+
+impl ServerConfig {
+    pub fn allowed_origins(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for part in self
+            .cors_origins
+            .split(',')
+            .chain(std::iter::once(self.cors_origin.as_str()))
+        {
+            let t = part.trim();
+            if !t.is_empty() && !out.iter().any(|x| x == t) {
+                out.push(t.to_string());
+            }
+        }
+        out
     }
 }
 

@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use optiondesk_ai_providers::{AgentOrchestrator, SharedAiSettings};
@@ -6,6 +7,7 @@ use optiondesk_market_data::{MarketCache, MarketPoller};
 use optiondesk_news_engine::NewsIngestor;
 use parking_lot::RwLock;
 
+use crate::forward_log::ForwardTestLog;
 use crate::research::SharedResearch;
 
 #[derive(Clone)]
@@ -19,4 +21,9 @@ pub struct AppState {
     pub timeframe: Arc<RwLock<Timeframe>>,
     pub research: SharedResearch,
     pub news: Arc<NewsIngestor>,
+    pub data_dir: PathBuf,
+    pub session_token: Arc<String>,
+    pub allowed_origins: Arc<Vec<String>>,
+    pub require_session_token: bool,
+    pub forward_log: Arc<ForwardTestLog>,
 }

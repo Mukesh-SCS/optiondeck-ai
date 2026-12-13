@@ -1,6 +1,8 @@
-# Monday Market Testing Release — 0.2.0-beta.1
+# Monday Market Testing Release — 0.2.0-beta.2
 
 Target session: **Monday, December 14, 2026**.
+
+Tag `v0.2.0-beta.1` remains as-is (GHA failed at checkout on SHA-256 repo). Use **v0.2.0-beta.2** after these P0 fixes.
 
 ## Startup
 

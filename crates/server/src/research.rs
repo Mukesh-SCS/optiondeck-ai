@@ -340,6 +340,7 @@ pub fn spawn_research_worker(
     cache: Arc<optiondesk_market_data::MarketCache>,
     mut market_rx: broadcast::Receiver<optiondesk_market_data::MarketEvent>,
     symbol: String,
+    forward_log: Arc<crate::forward_log::ForwardTestLog>,
 ) {
     research.worker_running.store(true, Ordering::SeqCst);
     tokio::spawn(async move {
@@ -354,6 +355,17 @@ pub fn spawn_research_worker(
             tokio::select! {
                 _ = heartbeat.tick() => {
                     evaluate_from_cache(&research, &cache, &symbol, false);
+                    if let Some(out) = research.snapshot() {
+                        forward_log.append(
+                            "research.lifecycle_heartbeat",
+                            json!({
+                                "setup_bar": research.worker_health().last_setup_bar,
+                                "directional": format!("{:?}", out.decision.directional_state),
+                                "eligibility": out.decision.live_options_eligibility,
+                                "hits": out.scan.hits.len(),
+                            }),
+                        );
+                    }
                 }
                 recv = market_rx.recv() => {
                     match recv {
@@ -366,7 +378,7 @@ pub fn spawn_research_worker(
                                     }
                                     let m1 = cache.get(&symbol, Timeframe::M1).map(|s| s.candles.candles);
                                     let quote_age = quote_age_exchange_only(&snap);
-                                    let _ = research.on_setup_feed_update(
+                                    let out = research.on_setup_feed_update(
                                         &symbol,
                                         &snap.candles.candles,
                                         m1,
@@ -375,10 +387,28 @@ pub fn spawn_research_worker(
                                         quote_age,
                                         None,
                                     );
+                                    if let Some(out) = out.as_ref() {
+                                        forward_log.append(
+                                            "research.candle_eval",
+                                            json!({
+                                                "data_state": snap.provenance.state,
+                                                "session": format!("{:?}", snap.status.session),
+                                                "quote_age_exchange_only": quote_age,
+                                                "price": snap.quote.price,
+                                                "hits": out.scan.hits.len(),
+                                                "directional": format!("{:?}", out.decision.directional_state),
+                                                "eligibility": out.decision.live_options_eligibility,
+                                                "live_recommendation": false,
+                                            }),
+                                        );
+                                    }
                                 }
                                 MarketEvent::ProviderStatus { healthy, message, .. } => {
                                     info!(healthy, %message, "research worker saw provider status");
-                                    // Reevaluate risk/freshness without requiring a new candle
+                                    forward_log.append(
+                                        "provider.status",
+                                        json!({ "healthy": healthy, "message": message }),
+                                    );
                                     evaluate_from_cache(&research, &cache, &symbol, false);
                                 }
                                 _ => {}
@@ -387,6 +417,10 @@ pub fn spawn_research_worker(
                         Err(RecvError::Lagged(n)) => {
                             warn!(skipped = n, "research worker lagged — resync from cache");
                             research.lag_recoveries.fetch_add(1, Ordering::SeqCst);
+                            forward_log.append(
+                                "research.lag_resync",
+                                json!({ "skipped": n }),
+                            );
                             evaluate_from_cache(&research, &cache, &symbol, true);
                         }
                         Err(RecvError::Closed) => {

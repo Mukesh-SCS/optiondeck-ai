@@ -82,13 +82,6 @@ fn open_logs_dir(app: AppHandle, ctx: State<'_, AppCtx>) -> Result<(), String> {
 }
 
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info,optiondesk_desktop=debug,optiondesk_server=info".into()),
-        )
-        .init();
-
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -98,6 +91,11 @@ fn main() {
                 .map_err(|e| format!("app_data_dir: {e}"))?;
             std::fs::create_dir_all(&data_dir)?;
             std::fs::create_dir_all(data_dir.join("logs"))?;
+
+            // Console + daily rotating file logs under AppData/logs
+            if let Ok(guard) = optiondesk_server::init_file_logging(&data_dir) {
+                app.manage(guard);
+            }
 
             let status = Arc::new(Mutex::new(StartupStatus::booting()));
             let backend = Arc::new(Mutex::new(None));
@@ -168,8 +166,12 @@ fn main() {
                 if let Some(ctx) = window.try_state::<AppCtx>() {
                     if let Some(backend) = ctx.backend.lock().take() {
                         info!("shutting down managed backend");
-                        let _ = backend.shutdown_tx.send(());
-                        optiondesk_server::release_instance_lock(&ctx.data_dir);
+                        let startup::BackendState {
+                            shutdown_tx, _lock, ..
+                        } = backend;
+                        let _ = shutdown_tx.send(());
+                        // InstanceLock drops here — OS releases exclusive lock
+                        drop(_lock);
                     }
                 }
             }
