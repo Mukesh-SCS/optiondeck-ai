@@ -96,6 +96,20 @@ jobs:
           npm ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Frontend checks + production build
+        working-directory: apps/web
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm run typecheck; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run lint; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist/index.html")) { throw "missing dist/index.html" }
+          $assets = Get-ChildItem dist -Recurse -Include *.js,*.mjs,*.css
+          if ($assets.Count -lt 2) { throw "frontend bundle incomplete" }
+          Write-Host "Built $($assets.Count) JS/CSS assets"
+
       - name: Rust format
         shell: pwsh
         run: |
@@ -116,20 +130,6 @@ jobs:
           $ErrorActionPreference = "Stop"
           cargo test --workspace --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Frontend checks + production build
-        working-directory: apps/web
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          npm run typecheck; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run lint; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path "dist/index.html")) { throw "missing dist/index.html" }
-          $assets = Get-ChildItem dist -Recurse -Include *.js,*.mjs,*.css
-          if ($assets.Count -lt 2) { throw "frontend bundle incomplete" }
-          Write-Host "Built $($assets.Count) JS/CSS assets"
 
       - name: Sync desktop resources (requires built frontend)
         shell: pwsh

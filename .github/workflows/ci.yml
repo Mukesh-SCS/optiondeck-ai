@@ -66,6 +66,17 @@ jobs:
         with:
           workspaces: ". -> target"
 
+      - name: Ensure frontendDist exists for Tauri context
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = "apps/web/dist"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          if (-not (Test-Path "$dist/index.html")) {
+            Set-Content -Path "$dist/index.html" -Value "<!doctype html><title>CI placeholder</title>"
+          }
+          Write-Host "frontendDist ready for optiondesk-desktop generate_context"
+
       - name: Format
         shell: pwsh
         run: |
