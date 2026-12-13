@@ -53,7 +53,7 @@ export function ChartToolbar({
   const ohlcv = useMarketStore((s) => s.ohlcvHover)
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[#0c121c] px-2 py-1 text-[11px]">
+    <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2 py-1 text-[13px]">
       <div className="flex items-center gap-0.5">
         {TFS.map((tf) => (
           <button

@@ -21,6 +21,7 @@ pub fn cors_layer(allowed: &[String]) -> CorsLayer {
             Method::GET,
             Method::POST,
             Method::PUT,
+            Method::DELETE,
             Method::OPTIONS,
             Method::HEAD,
         ])
@@ -99,8 +100,13 @@ fn path_requires_token(path: &str, method: &Method) -> bool {
     if is_mutating(method) {
         return true;
     }
-    // Sensitive reads that could aid CSRF-style scraping of local decisions still allowed
-    // without token when Origin is allowed — token required for writes/WS.
+    // Sensitive local reads: workspace prefs and credential presence.
+    if path.starts_with("/api/ai/secrets/")
+        || path == "/api/workspace"
+        || path == "/api/diagnostics"
+    {
+        return true;
+    }
     false
 }
 
@@ -183,5 +189,14 @@ mod tests {
             extract_session_token(&h, Some("desk_token=xyz&x=1")).as_deref(),
             Some("xyz")
         );
+    }
+
+    #[test]
+    fn sensitive_reads_require_token() {
+        assert!(path_requires_token("/api/workspace", &Method::GET));
+        assert!(path_requires_token("/api/ai/secrets/gemini", &Method::GET));
+        assert!(path_requires_token("/api/ai/secrets/gemini", &Method::DELETE));
+        assert!(!path_requires_token("/api/health", &Method::GET));
+        assert!(path_requires_token("/api/ai/analyze", &Method::POST));
     }
 }

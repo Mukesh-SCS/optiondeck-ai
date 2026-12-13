@@ -1,6 +1,7 @@
-import { Activity, Bell, Settings, Wifi, WifiOff } from 'lucide-react'
+import { Bell, Settings, Wifi, WifiOff } from 'lucide-react'
 import { useMarketStore } from '../../store/marketStore'
 import type { DataState } from '../../types'
+import { formatDurationSeconds, formatNyTime } from '../../utils/format'
 
 function stateColor(state?: DataState | string | null) {
   switch (state) {
@@ -15,20 +16,6 @@ function stateColor(state?: DataState | string | null) {
       return 'text-[var(--red)]'
     default:
       return 'text-[var(--muted)]'
-  }
-}
-
-function fmtTs(iso?: string | null) {
-  if (!iso) return '—'
-  try {
-    return new Date(iso).toLocaleTimeString('en-US', {
-      timeZone: 'America/New_York',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
-  } catch {
-    return '—'
   }
 }
 
@@ -61,10 +48,10 @@ export function MarketBar() {
   const isOpen = snapshot?.status?.is_open
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[#0a1018] px-3">
+    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-panel)] px-3">
       <div className="flex items-center gap-2">
-        <Activity className="h-4 w-4 text-[var(--accent)]" />
-        <span className="text-sm font-semibold tracking-wide">OptionDesk AI</span>
+        <img src="/favicon-32.png" alt="" width={22} height={22} className="rounded-sm" />
+        <span className="text-[14px] font-semibold tracking-wide">OptionDesk AI</span>
       </div>
 
       <div className="h-5 w-px bg-[var(--border)]" />
@@ -79,26 +66,26 @@ export function MarketBar() {
           {chg != null ? `(${up ? '+' : ''}${chg.toFixed(2)}%)` : ''}
         </span>
         {!isOpen && (
-          <span className="text-[10px] text-[var(--muted)]">last session</span>
+          <span className="text-[12px] text-[var(--muted)]">last session</span>
         )}
       </div>
 
-      <div className="hidden items-center gap-3 text-[11px] text-[var(--muted)] xl:flex">
+      <div className="hidden items-center gap-3 text-[12px] text-[var(--muted)] xl:flex">
         <span>
           Session:{' '}
-          <span className="text-[var(--text)]">{session ?? '—'}</span>
-        </span>
-        <span title="Exchange / market event time (NY)">
-          Exch: <span className="text-[var(--text)]">{fmtTs(exchangeTs)}</span>
-        </span>
-        <span title="Provider retrieval time">
-          Retr: <span className="text-[var(--text)]">{fmtTs(retrievedAt)}</span>
-        </span>
-        <span>
-          Age:{' '}
           <span className="text-[var(--text)]">
-            {age != null ? `${Math.round(age)}s` : '—'}
+            {session ?? '—'}
+            {isOpen === false ? ' (closed)' : ''}
           </span>
+        </span>
+        <span title="Exchange / market event time (America/New_York)">
+          Exch: <span className="text-[var(--text)]">{formatNyTime(exchangeTs)}</span>
+        </span>
+        <span title="Provider retrieval time (America/New_York)">
+          Retr: <span className="text-[var(--text)]">{formatNyTime(retrievedAt)}</span>
+        </span>
+        <span title={age != null ? `${Math.round(age)} seconds` : undefined}>
+          Age: <span className="text-[var(--text)]">{formatDurationSeconds(age)}</span>
         </span>
         <span className={stateColor(state)}>
           {state ?? '…'} · {snapshot?.provenance?.source ?? '—'}
@@ -117,10 +104,10 @@ export function MarketBar() {
           )}
           <span className="hidden sm:inline">{wsConnected ? 'WS' : 'WS off'}</span>
         </span>
-        <span title="Ollama">
+        <span title={`${aiStatus?.provider ?? 'ai'} · ${aiStatus?.active_model ?? ''}`}>
           AI:{' '}
           <span className={aiStatus?.connected ? 'text-[var(--green)]' : 'text-[var(--red)]'}>
-            {aiStatus?.connected ? 'up' : 'down'}
+            {aiStatus?.provider ?? '—'}:{aiStatus?.connected ? 'up' : 'down'}
           </span>
         </span>
         <button
@@ -134,7 +121,7 @@ export function MarketBar() {
         >
           <Bell className="h-4 w-4" />
           {unread > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 rounded bg-[var(--amber)] px-1 text-[9px] text-black">
+            <span className="absolute -right-0.5 -top-0.5 rounded bg-[var(--amber)] px-1 text-[12px] text-black">
               {unread}
             </span>
           )}

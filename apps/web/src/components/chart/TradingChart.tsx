@@ -75,34 +75,71 @@ function addLevel(
   handles.priceLines.push(pl)
 }
 
+function cssVar(name: string, fallback: string): string {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return v || fallback
+}
+
+function chartTheme() {
+  return {
+    background: cssVar('--chart-bg', cssVar('--bg-panel', '#0d1420')),
+    text: cssVar('--muted', '#8b9bb4'),
+    border: cssVar('--border', '#1e2a3a'),
+    grid: cssVar('--chart-grid', '#152033'),
+    accent: cssVar('--accent', '#3b82f6'),
+  }
+}
+
+function applyChartTheme(chart: IChartApi) {
+  const t = chartTheme()
+  chart.applyOptions({
+    layout: {
+      background: { type: ColorType.Solid, color: t.background },
+      textColor: t.text,
+      panes: {
+        separatorColor: t.border,
+        separatorHoverColor: t.accent,
+        enableResize: true,
+      },
+    },
+    grid: {
+      vertLines: { color: t.grid },
+      horzLines: { color: t.grid },
+    },
+    rightPriceScale: { borderColor: t.border },
+    timeScale: { borderColor: t.border },
+  })
+}
+
 function createHandles(
   host: HTMLElement,
   panes: { volume: boolean; rsi: boolean; macd: boolean },
 ): ChartHandles {
   const width = Math.max(host.clientWidth, 100)
   const height = Math.max(host.clientHeight, 200)
+  const t = chartTheme()
 
   const chart = createChart(host, {
     width,
     height,
     layout: {
-      background: { type: ColorType.Solid, color: '#0d1420' },
-      textColor: '#8b9bb4',
-      fontSize: 11,
+      background: { type: ColorType.Solid, color: t.background },
+      textColor: t.text,
+      fontSize: 12,
       panes: {
-        separatorColor: '#1e2a3a',
-        separatorHoverColor: '#3b82f6',
+        separatorColor: t.border,
+        separatorHoverColor: t.accent,
         enableResize: true,
       },
     },
     grid: {
-      vertLines: { color: '#152033' },
-      horzLines: { color: '#152033' },
+      vertLines: { color: t.grid },
+      horzLines: { color: t.grid },
     },
     crosshair: { mode: 1 },
-    rightPriceScale: { borderColor: '#1e2a3a' },
+    rightPriceScale: { borderColor: t.border },
     timeScale: {
-      borderColor: '#1e2a3a',
+      borderColor: t.border,
       timeVisible: true,
       secondsVisible: false,
     },
@@ -425,8 +462,14 @@ export function TradingChart() {
   const addDrawing = useMarketStore((s) => s.addDrawing)
   const setSelectedSignalId = useMarketStore((s) => s.setSelectedSignalId)
   const setOhlcvHover = useMarketStore((s) => s.setOhlcvHover)
+  const theme = useMarketStore((s) => s.theme)
 
   const remountKey = `${showRsiPane}-${showMacdPane}-${showVolumePane}`
+
+  useEffect(() => {
+    const h = handlesRef.current
+    if (h) applyChartTheme(h.chart)
+  }, [theme])
 
   useEffect(() => {
     const host = hostRef.current
@@ -608,7 +651,7 @@ export function TradingChart() {
   const empty = sanitizeCandles(snapshot?.candles).length === 0
 
   return (
-    <div ref={wrapRef} className="flex h-full min-h-0 flex-col bg-[#0d1420]">
+    <div ref={wrapRef} className="flex h-full min-h-0 flex-col bg-[var(--bg-panel)]">
       <ChartToolbar
         onFit={onFit}
         onReset={onReset}
@@ -619,7 +662,7 @@ export function TradingChart() {
       <div className="relative min-h-0 flex-1">
         <div ref={hostRef} className="absolute inset-0" />
         {empty && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0d1420]/85">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[var(--bg-panel)]/85">
             <div className="text-center text-xs text-[var(--muted)]">
               Waiting for SPY candles…
             </div>

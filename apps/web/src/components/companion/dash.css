@@ -1,0 +1,328 @@
+.dash-pet-root {
+  position: absolute;
+  z-index: 40;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+}
+
+.dash-pet-root.dragging {
+  cursor: grabbing;
+}
+
+.dash-sprite {
+  width: 72px;
+  height: 84px;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+
+.dash-sprite img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.dash-anim-idle {
+  animation: dash-bob 2.8s ease-in-out infinite;
+}
+.dash-anim-blinking {
+  animation: dash-blink 0.35s ease-in-out 1;
+}
+.dash-anim-walking_left {
+  animation: dash-walk 0.55s steps(2) infinite;
+  transform: scaleX(-1);
+}
+.dash-anim-walking_right {
+  animation: dash-walk 0.55s steps(2) infinite;
+}
+.dash-anim-running {
+  animation: dash-run 0.35s steps(2) infinite;
+}
+.dash-anim-jumping {
+  animation: dash-jump 0.65s ease-out 1;
+}
+.dash-anim-sitting {
+  transform: translateY(6px) scale(0.96);
+}
+.dash-anim-sleeping {
+  animation: dash-sleep 3.2s ease-in-out infinite;
+  opacity: 0.85;
+}
+.dash-anim-waking_up {
+  animation: dash-wake 0.8s ease-out 1;
+}
+.dash-anim-looking_around {
+  animation: dash-look 2.4s ease-in-out infinite;
+}
+.dash-anim-inspecting_chart {
+  animation: dash-inspect 1.6s ease-in-out infinite;
+}
+.dash-anim-thinking {
+  animation: dash-think 1.2s ease-in-out infinite;
+}
+.dash-anim-reading_news {
+  animation: dash-bob 2s ease-in-out infinite;
+}
+.dash-anim-pointing {
+  animation: dash-point 0.9s ease-in-out infinite;
+}
+.dash-anim-warning {
+  animation: dash-warn 0.55s ease-in-out infinite;
+}
+.dash-anim-greeting {
+  animation: dash-greet 0.7s ease-out 1;
+}
+.dash-anim-dragged {
+  transform: scale(1.05) rotate(-4deg);
+}
+
+.dash-reduced .dash-sprite {
+  animation: none !important;
+}
+
+.dash-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 220px;
+  min-width: 120px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.35;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.dash-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--border);
+}
+
+.dash-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c45b3c;
+  color: #fff;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dash-chat {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 0;
+  width: min(280px, 70vw);
+  max-height: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+}
+
+.dash-chat-log {
+  flex: 1;
+  overflow: auto;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dash-chat-row {
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+
+.dash-chat-row.me {
+  align-self: flex-end;
+  background: color-mix(in srgb, #2a6f97 35%, var(--bg));
+}
+
+.dash-alert-panel {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  width: min(320px, 80vw);
+  max-height: 220px;
+  overflow: auto;
+  z-index: 35;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dash-alert-card {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  font-size: 11px;
+}
+
+.dash-alert-card.warning {
+  border-color: color-mix(in srgb, #c9a227 60%, var(--border));
+}
+.dash-alert-card.critical {
+  border-color: color-mix(in srgb, #c45b3c 70%, var(--border));
+}
+
+@keyframes dash-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes dash-blink {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(0.65);
+  }
+}
+@keyframes dash-walk {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes dash-run {
+  0%,
+  100% {
+    transform: translateY(0) scaleX(1);
+  }
+  50% {
+    transform: translateY(-4px) scaleX(1);
+  }
+}
+@keyframes dash-jump {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  18% {
+    transform: translateY(4px) scale(1.08, 0.88);
+  }
+  42% {
+    transform: translateY(-42px) scale(0.94, 1.08);
+  }
+  70% {
+    transform: translateY(-8px) scale(1.02, 0.96);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+@keyframes dash-sleep {
+  0%,
+  100% {
+    transform: translateY(4px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(6px) rotate(-3deg);
+  }
+}
+@keyframes dash-wake {
+  from {
+    transform: translateY(8px);
+    opacity: 0.5;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes dash-look {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes dash-inspect {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+@keyframes dash-think {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.03);
+  }
+}
+@keyframes dash-point {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
+@keyframes dash-warn {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+@keyframes dash-greet {
+  0% {
+    transform: translateY(8px) scale(0.9);
+  }
+  60% {
+    transform: translateY(-4px) scale(1.05);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-:root {
+:root,
+:root[data-theme='dark'] {
   --bg: #070b12;
   --bg-panel: #0d1420;
   --bg-elevated: #121b28;
@@ -11,6 +12,25 @@
   --red: #ef4444;
   --amber: #f59e0b;
   --accent: #3b82f6;
+  --chart-bg: #0d1420;
+  --chart-grid: #1e2a3a;
+  --chart-crosshair: #64748b;
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f7fb;
+  --bg-panel: #ffffff;
+  --bg-elevated: #e8eef6;
+  --border: #c9d4e3;
+  --text: #0f172a;
+  --muted: #64748b;
+  --green: #15803d;
+  --red: #dc2626;
+  --amber: #b45309;
+  --accent: #2563eb;
+  --chart-bg: #ffffff;
+  --chart-grid: #dbe4f0;
+  --chart-crosshair: #64748b;
 }
 
 * {
@@ -25,8 +45,10 @@ body,
   background: var(--bg);
   color: var(--text);
   font-family: "IBM Plex Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.45;
   font-feature-settings: "tnum" 1, "ss01" 1;
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-mono,
@@ -43,6 +65,12 @@ button {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #243246;
+  background: var(--border);
   border-radius: 4px;
+}
+
+:root[data-theme='light'] body,
+:root[data-theme='light'] #root {
+  background: var(--bg);
+  color: var(--text);
 }

@@ -1,5 +1,5 @@
 import { fetchWorkspacePrefs, saveWorkspacePrefs } from '../lib/api'
-import type { OverlayToggles, Timeframe } from '../types'
+import type { NavId, OverlayToggles, Timeframe } from '../types'
 
 const KEY = 'optiondesk.workspace.v1'
 
@@ -12,6 +12,10 @@ export interface DrawingRecord {
   label?: string
   createdAt: string
 }
+
+export type ThemeId = 'dark' | 'light'
+export type DensityId = 'comfortable' | 'compact'
+export type FontScaleId = 'sm' | 'md' | 'lg'
 
 export interface WorkspacePrefs {
   timeframe: Timeframe
@@ -32,6 +36,14 @@ export interface WorkspacePrefs {
     ollama: boolean
     risk: boolean
   }
+  /** Restored as the active page after restart. */
+  startupPage: NavId
+  defaultInstrument: string
+  marketTimezone: string
+  theme: ThemeId
+  density: DensityId
+  fontScale: FontScaleId
+  startMaximized: boolean
 }
 
 export const defaultOverlays: OverlayToggles = {
@@ -69,6 +81,31 @@ export const defaultWorkspace: WorkspacePrefs = {
     ollama: true,
     risk: true,
   },
+  startupPage: 'terminal',
+  defaultInstrument: 'SPY',
+  marketTimezone: 'America/New_York',
+  theme: 'dark',
+  density: 'comfortable',
+  fontScale: 'lg',
+  startMaximized: false,
+}
+
+const NAV_IDS: NavId[] = [
+  'terminal',
+  'options',
+  'ai',
+  'news',
+  'positions',
+  'timemachine',
+  'strategies',
+  'journal',
+  'settings',
+]
+
+function asNavId(v: unknown): NavId {
+  return typeof v === 'string' && (NAV_IDS as string[]).includes(v)
+    ? (v as NavId)
+    : 'terminal'
 }
 
 function mergePrefs(parsed: Partial<WorkspacePrefs>): WorkspacePrefs {
@@ -78,7 +115,40 @@ function mergePrefs(parsed: Partial<WorkspacePrefs>): WorkspacePrefs {
     overlays: { ...defaultOverlays, ...parsed.overlays },
     alertPrefs: { ...defaultWorkspace.alertPrefs, ...parsed.alertPrefs },
     drawings: Array.isArray(parsed.drawings) ? parsed.drawings : [],
+    startupPage: asNavId(parsed.startupPage ?? defaultWorkspace.startupPage),
+    theme: parsed.theme === 'light' ? 'light' : 'dark',
+    density: parsed.density === 'compact' ? 'compact' : 'comfortable',
+    fontScale:
+      parsed.fontScale === 'sm' || parsed.fontScale === 'lg' ? parsed.fontScale : 'md',
   }
+}
+
+/** Apply theme / density / font CSS variables on documentElement. */
+export function applyAppearance(prefs: Pick<WorkspacePrefs, 'theme' | 'density' | 'fontScale'>) {
+  const root = document.documentElement
+  root.dataset.theme = prefs.theme
+  root.dataset.density = prefs.density
+  root.dataset.fontScale = prefs.fontScale
+  // Colors come from index.css `[data-theme=…]` rules; clear inline overrides
+  // so light/dark backgrounds and text stay in sync.
+  for (const key of [
+    '--bg',
+    '--bg-panel',
+    '--bg-elevated',
+    '--border',
+    '--text',
+    '--muted',
+    '--green',
+    '--red',
+    '--amber',
+    '--accent',
+    '--chart-bg',
+    '--chart-grid',
+  ]) {
+    root.style.removeProperty(key)
+  }
+  const size = prefs.fontScale === 'sm' ? '13px' : prefs.fontScale === 'lg' ? '15px' : '14px'
+  root.style.fontSize = size
 }
 
 /** Synchronous local fallback (Vite / offline). Prefer loadWorkspaceAsync on boot. */
@@ -114,6 +184,7 @@ export function saveWorkspace(prefs: WorkspacePrefs) {
   } catch {
     /* quota / private mode */
   }
+  applyAppearance(prefs)
   void saveWorkspacePrefs(prefs).catch(() => {
     /* API may be unavailable during early boot */
   })

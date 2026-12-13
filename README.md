@@ -1,10 +1,14 @@
 # OptionDesk AI
 
+<p align="center">
+  <img src="assets/branding/optiondesk-icon-1024.png" alt="OptionDesk AI" width="128" height="128" />
+</p>
+
 Local-first SPY options **research** terminal. Rust/Axum backend + React trading chart + optional Windows desktop (Tauri 2).
 
 **Not financial advice. No automated brokerage orders. Live options recommendations stay blocked without verified contract quotes.**
 
-Version: **0.2.0-beta.2** (Monday market-testing prerelease; do not rewrite `v0.2.0-beta.1`).
+Version: **0.2.0-beta.2** (latest published tag). In-progress work targets **0.2.0-beta.3** (do not rewrite prior tags).
 
 ## Download (Windows)
 
@@ -15,7 +19,7 @@ GitHub Releases (prerelease): use the Actions-built NSIS installer when publishe
 
 Requirements for the installer: Windows 11 x64, WebView2. **No Rust / Node / VS Code at runtime.**
 
-Optional: [Ollama](https://ollama.com) + `qwen3:4b-instruct` for AI explanations.
+Optional AI: local [Ollama](https://ollama.com) (`qwen3:4b-instruct`, etc.) and/or Google Gemini (opt-in cloud; API key via env / Settings credential store — never bundled).
 
 See [docs/WINDOWS_INSTALLATION.md](docs/WINDOWS_INSTALLATION.md).
 

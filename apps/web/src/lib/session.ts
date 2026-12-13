@@ -31,9 +31,17 @@ export function setSessionToken(token: string): void {
   }
 }
 
-export async function ensureSessionToken(): Promise<string | null> {
-  const existing = getSessionToken()
-  if (existing) return existing
+export function clearSessionToken(): void {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Fetch a fresh token from the backend (needed after server restart). */
+export async function refreshSessionToken(): Promise<string | null> {
+  clearSessionToken()
   try {
     const res = await fetch('/api/session/bootstrap', { credentials: 'same-origin' })
     if (!res.ok) return null
@@ -46,6 +54,12 @@ export async function ensureSessionToken(): Promise<string | null> {
     /* offline / blocked */
   }
   return null
+}
+
+export async function ensureSessionToken(): Promise<string | null> {
+  const existing = getSessionToken()
+  if (existing) return existing
+  return refreshSessionToken()
 }
 
 export function authHeaders(extra?: HeadersInit): Headers {

@@ -81,11 +81,11 @@ export function DecisionWorkspace() {
 
   return (
     <aside
-      className="flex shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] bg-[#0a1018] p-3"
+      className="flex shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] bg-[var(--bg-panel)] p-3"
       style={{ width: rightWidth }}
     >
       <section>
-        <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">
+        <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">
           Research decision
         </h2>
         <div
@@ -99,22 +99,22 @@ export function DecisionWorkspace() {
         >
           {directional}
         </div>
-        <p className="mt-1 text-[11px] text-[var(--muted)]">Regime: {regime}</p>
-        <p className="text-[11px] text-[var(--amber)]">
+        <p className="mt-1 text-[13px] text-[var(--muted)]">Regime: {regime}</p>
+        <p className="text-[13px] text-[var(--amber)]">
           Live options eligibility: {eligibility}
         </p>
-        <p className="text-[10px] text-[var(--muted)]">
+        <p className="text-[12px] text-[var(--muted)]">
           Directional research ≠ live options advice. BLOCKED eligibility does not erase
           historical setups.
         </p>
         {entryNote && (
-          <p className="mt-1 text-[11px] text-[var(--amber)]">Entry: {entryNote}</p>
+          <p className="mt-1 text-[13px] text-[var(--amber)]">Entry: {entryNote}</p>
         )}
-        <p className="text-[10px] text-[var(--muted)]">
+        <p className="text-[12px] text-[var(--muted)]">
           Analysis age {ageLabel(evaluatedAt)} · data {ageLabel(dataTs)}
         </p>
         {decision?.conflict_explanation != null && (
-          <p className="mt-1 text-[11px] text-[var(--amber)]">
+          <p className="mt-1 text-[13px] text-[var(--amber)]">
             {String(decision.conflict_explanation)}
           </p>
         )}
@@ -123,10 +123,10 @@ export function DecisionWorkspace() {
       <MtfPanel mtf={mtf} />
 
       <section>
-        <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">
+        <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">
           Trader Skill workflow
         </h2>
-        <ol className="space-y-1 text-[11px]">
+        <ol className="space-y-1 text-[13px]">
           {(
             [
               ['Market Context', 'market_data', 'Implemented'],
@@ -154,7 +154,7 @@ export function DecisionWorkspace() {
                   </span>
                 </button>
                 {open && status === 'Implemented' && (
-                  <pre className="mt-1 max-h-28 overflow-auto rounded border border-[var(--border)] bg-[var(--bg)] p-1.5 text-[10px] text-[var(--muted)]">
+                  <pre className="mt-1 max-h-28 overflow-auto rounded border border-[var(--border)] bg-[var(--bg)] p-1.5 text-[12px] text-[var(--muted)]">
                     {JSON.stringify(exec ?? { status: 'no runtime result yet' }, null, 2)}
                   </pre>
                 )}
@@ -162,7 +162,7 @@ export function DecisionWorkspace() {
             )
           })}
         </ol>
-        <p className="mt-1 text-[10px] text-[var(--muted)]">
+        <p className="mt-1 text-[12px] text-[var(--muted)]">
           Registry availability ≠ successful execution. Values above are runtime pipeline results.
         </p>
       </section>
@@ -174,7 +174,7 @@ export function DecisionWorkspace() {
       <EvidenceList title="Contradicting evidence" items={contradicting} tone="contra" />
 
       <section>
-        <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">
+        <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">
           Underlying research plan
         </h2>
         {plan ? (
@@ -195,7 +195,7 @@ export function DecisionWorkspace() {
                 ? (plan.hypothetical_targets as number[]).map(fmt).join(' · ')
                 : '—'}
             </p>
-            <p className="text-[10px] text-[var(--muted)]">
+            <p className="text-[12px] text-[var(--muted)]">
               R:R {fmt(plan.reward_to_risk)} · immutable initial levels · not options premium
             </p>
           </div>
@@ -205,13 +205,13 @@ export function DecisionWorkspace() {
       </section>
 
       <section>
-        <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">
+        <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">
           Risk / eligibility
         </h2>
         {riskReasons.length === 0 && missing.length === 0 ? (
           <p className="text-xs text-[var(--muted)]">No rejection reasons reported</p>
         ) : (
-          <ul className="list-inside list-disc text-[11px] text-[var(--amber)]">
+          <ul className="list-inside list-disc text-[13px] text-[var(--amber)]">
             {[...riskReasons, ...missing].map((r) => (
               <li key={r}>{r}</li>
             ))}
@@ -298,10 +298,10 @@ function MtfPanel({ mtf }: { mtf: Record<string, unknown> | null }) {
 
   return (
     <section>
-      <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">
+      <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">
         Multi-timeframe context
       </h2>
-      <div className="grid grid-cols-2 gap-1 text-[11px]">
+      <div className="grid grid-cols-2 gap-1 text-[13px]">
         {rows.slice(0, 4).map((row, i) => {
           const r = row as Record<string, unknown>
           const label = String(r.label ?? r.timeframe ?? r.key ?? i)
@@ -327,17 +327,17 @@ function MtfPanel({ mtf }: { mtf: Record<string, unknown> | null }) {
                 </span>
               </div>
               {ts != null && !rowMissing && (
-                <div className="text-[10px] text-[var(--muted)]">bar {String(ts)}</div>
+                <div className="text-[12px] text-[var(--muted)]">bar {String(ts)}</div>
               )}
               {rowMissing && reason && (
-                <div className="text-[10px] text-[var(--muted)]">{reason}</div>
+                <div className="text-[12px] text-[var(--muted)]">{reason}</div>
               )}
             </div>
           )
         })}
       </div>
       {!mtf && (
-        <p className="mt-1 text-[10px] text-[var(--muted)]">MTF payload not loaded yet</p>
+        <p className="mt-1 text-[12px] text-[var(--muted)]">MTF payload not loaded yet</p>
       )}
     </section>
   )
@@ -353,14 +353,14 @@ function SetupBlock({
   if (!setup) {
     return (
       <section>
-        <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">{title}</h2>
+        <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">{title}</h2>
         <p className="text-xs text-[var(--muted)]">None developing</p>
       </section>
     )
   }
   return (
     <section>
-      <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">{title}</h2>
+      <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">{title}</h2>
       <div className="text-xs">
         <p className="font-medium">
           {String(setup.strategy_id)} · {String(setup.direction)}
@@ -368,10 +368,10 @@ function SetupBlock({
         <p className="text-[var(--muted)]">
           {String(setup.setup_state)} / {String(setup.lifecycle)}
         </p>
-        <p className="text-[10px] text-[var(--amber)]">
+        <p className="text-[12px] text-[var(--amber)]">
           Invalidation: {prettyInvalidation(String(setup.invalidation_condition ?? '—'))}
         </p>
-        <p className="text-[10px] text-[var(--muted)]">
+        <p className="text-[12px] text-[var(--muted)]">
           Trigger {String(setup.trigger_candle_time ?? '—')} · close{' '}
           {fmt(setup.trigger_close)} · {String(setup.signal_id ?? '')}
         </p>
@@ -391,13 +391,13 @@ function EvidenceList({
 }) {
   return (
     <section>
-      <h2 className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">{title}</h2>
+      <h2 className="mb-1 text-[12px] uppercase tracking-wider text-[var(--muted)]">{title}</h2>
       {items.length === 0 ? (
         <p className="text-xs text-[var(--muted)]">None</p>
       ) : (
         <ul
           className={cn(
-            'list-inside list-disc text-[11px]',
+            'list-inside list-disc text-[13px]',
             tone === 'contra' ? 'text-[var(--amber)]' : 'text-[var(--muted)]',
           )}
         >
@@ -435,31 +435,31 @@ function AiExplanation({
   return (
     <section>
       <div className="mb-1 flex items-center justify-between">
-        <h2 className="text-[10px] uppercase tracking-wider text-[var(--muted)]">
+        <h2 className="text-[12px] uppercase tracking-wider text-[var(--muted)]">
           AI explanation
         </h2>
         <button
           type="button"
           disabled={aiBusy}
           onClick={onRun}
-          className="rounded bg-[var(--accent)] px-2 py-1 text-[11px] text-white disabled:opacity-50"
+          className="rounded bg-[var(--accent)] px-2 py-1 text-[13px] text-white disabled:opacity-50"
         >
           {aiBusy ? 'Running…' : 'Explain'}
         </button>
       </div>
-      <p className="text-[10px] text-[var(--muted)]">
+      <p className="text-[12px] text-[var(--muted)]">
         {aiStatus?.provider ?? 'ollama'} · {aiStatus?.active_model ?? 'qwen3:4b-instruct'} ·{' '}
         {aiStatus?.connected ? 'connected' : 'unavailable'}
       </p>
       {!aiStatus?.connected && (
-        <p className="mt-1 text-[11px] text-[var(--amber)]">
+        <p className="mt-1 text-[13px] text-[var(--amber)]">
           Ollama unavailable — quantitative engine continues without AI.
         </p>
       )}
-      <div className="mt-2 space-y-2 text-[11px]">
+      <div className="mt-2 space-y-2 text-[13px]">
         {structured.map((s) => (
           <div key={s.title}>
-            <div className="text-[10px] uppercase text-[var(--muted)]">{s.title}</div>
+            <div className="text-[12px] uppercase text-[var(--muted)]">{s.title}</div>
             <p className="whitespace-pre-wrap text-[var(--text)]">{s.body}</p>
           </div>
         ))}
@@ -469,13 +469,13 @@ function AiExplanation({
       </div>
       <button
         type="button"
-        className="mt-2 text-[10px] text-[var(--accent)]"
+        className="mt-2 text-[12px] text-[var(--accent)]"
         onClick={() => setShowDevJson(!showDevJson)}
       >
         {showDevJson ? 'Hide' : 'Show'} developer JSON
       </button>
       {showDevJson && (
-        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded border border-[var(--border)] bg-[var(--bg)] p-2 text-[10px] text-[var(--muted)]">
+        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded border border-[var(--border)] bg-[var(--bg)] p-2 text-[12px] text-[var(--muted)]">
           {JSON.stringify({ decision, plans, risk, aiAnalysis }, null, 2)}
         </pre>
       )}

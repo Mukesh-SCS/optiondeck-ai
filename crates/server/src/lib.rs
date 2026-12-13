@@ -1,5 +1,6 @@
 //! OptionDesk AI server library — shared by the CLI binary and the desktop shell.
 
+pub mod companion;
 pub mod forward_log;
 pub mod instance_lock;
 pub mod opening_range;
@@ -17,7 +18,7 @@ use std::sync::Arc;
 use axum::middleware;
 use axum::routing::{get, post};
 use axum::Router;
-use optiondesk_ai_providers::{AgentOrchestrator, OllamaProvider, SharedAiSettings};
+use optiondesk_ai_providers::{AgentOrchestrator, ProviderRegistry, SecretStore, SharedAiSettings};
 use optiondesk_core::{AppConfig, Timeframe};
 use optiondesk_market_data::{MarketCache, MarketPoller, SimulationProvider, YahooFinanceProvider};
 use optiondesk_news_engine::{seed_economic_calendar, NewsIngestor, NewsStore};
@@ -97,11 +98,24 @@ pub async fn serve(paths: ServerPaths) -> Result<RunningServer, String> {
         if s.model.is_empty() {
             s.model = "qwen3:4b-instruct".into();
         }
+        if s.gemini_model.is_empty()
+            || s.gemini_model == "gemini-flash-latest"
+            || s.gemini_model == "gemini-2.5-flash"
+        {
+            // Prefer lite for structured JSON — flash-latest burns output tokens on thinking.
+            s.gemini_model = "gemini-flash-lite-latest".into();
+        }
+        if s.max_output_tokens < 1024 {
+            s.max_output_tokens = 2048;
+        }
         if s.base_url.is_empty() {
             s.base_url = config.ai.base_url.clone();
         }
         if s.embedding_model.is_empty() {
             s.embedding_model = "embeddinggemma:latest".into();
+        }
+        if s.analysis_mode.is_empty() {
+            s.analysis_mode = "fast".into();
         }
     });
 
@@ -155,8 +169,13 @@ pub async fn serve(paths: ServerPaths) -> Result<RunningServer, String> {
     }
     poller.clone().spawn();
 
-    let ollama = Arc::new(OllamaProvider::new(ai_settings.get().base_url.clone()));
-    let ai = Arc::new(AgentOrchestrator::new(ollama, ai_settings.clone()));
+    let secrets = SecretStore::new().with_env_candidates([
+        paths.data_dir.join(".env"),
+        PathBuf::from(".env"),
+        std::env::current_dir().unwrap_or_default().join(".env"),
+    ]);
+    let registry = Arc::new(ProviderRegistry::new(ai_settings.clone(), secrets));
+    let ai = Arc::new(AgentOrchestrator::new(registry, ai_settings.clone()));
 
     let research_db = paths.data_dir.join("research_signals.db");
     let research = Arc::new(
@@ -171,6 +190,13 @@ pub async fn serve(paths: ServerPaths) -> Result<RunningServer, String> {
         market_rx,
         symbol.clone(),
         forward_log.clone(),
+    );
+
+    let companion = companion::open_companion(&paths.data_dir);
+    companion::spawn_companion_worker(
+        companion.clone(),
+        research.clone(),
+        poller.subscribe(),
     );
 
     if let Some(snap) = cache.get(&symbol, Timeframe::M5) {
@@ -231,6 +257,7 @@ pub async fn serve(paths: ServerPaths) -> Result<RunningServer, String> {
         timeframe: Arc::new(parking_lot::RwLock::new(timeframe)),
         research,
         news,
+        companion,
         data_dir: paths.data_dir.clone(),
         session_token: Arc::new(session_token.clone()),
         allowed_origins: Arc::new(allowed.clone()),
@@ -266,6 +293,13 @@ pub async fn serve(paths: ServerPaths) -> Result<RunningServer, String> {
         .route("/api/ai/test-connection", post(routes::ai_test_connection))
         .route("/api/ai/test-inference", post(routes::ai_test_inference))
         .route("/api/ai/analyze", post(routes::ai_analyze))
+        .route("/api/ai/provider", post(routes::ai_provider_switch))
+        .route(
+            "/api/ai/secrets/gemini",
+            get(routes::ai_gemini_secret_status)
+                .put(routes::ai_gemini_secret_put)
+                .delete(routes::ai_gemini_secret_delete),
+        )
         .route("/api/risk/check", post(routes::risk_check))
         .route("/api/news", get(routes::news))
         .route("/api/news/status", get(routes::news_status))
@@ -288,6 +322,28 @@ pub async fn serve(paths: ServerPaths) -> Result<RunningServer, String> {
             get(routes::workspace_get).put(routes::workspace_put),
         )
         .route("/api/forward-test/status", get(routes::forward_test_status))
+        .route("/api/diagnostics", get(routes::diagnostics))
+        .route("/api/storage/clear-cache", post(routes::storage_clear_cache))
+        .route("/api/companion/status", get(routes::companion_status))
+        .route("/api/companion/alerts", get(routes::companion_alerts))
+        .route(
+            "/api/companion/settings",
+            get(routes::companion_settings_get).put(routes::companion_settings_put),
+        )
+        .route("/api/companion/chat", post(routes::companion_chat))
+        .route("/api/companion/analyze", post(routes::companion_analyze))
+        .route(
+            "/api/companion/alerts/acknowledge",
+            post(routes::companion_alert_ack),
+        )
+        .route(
+            "/api/companion/history/clear",
+            post(routes::companion_history_clear),
+        )
+        .route(
+            "/api/companion/position/reset",
+            post(routes::companion_position_reset),
+        )
         .route("/ws/market", get(routes::ws_market));
 
     let bind = config.server.bind.clone();

@@ -94,7 +94,7 @@ export function MarketNewsPage() {
           type="button"
           onClick={() => void refresh()}
           disabled={refreshing}
-          className="rounded bg-[var(--accent)] px-2 py-1 text-[11px] text-white disabled:opacity-50"
+          className="rounded bg-[var(--accent)] px-2 py-1 text-[13px] text-white disabled:opacity-50"
         >
           {refreshing ? 'Refreshing…' : 'Refresh feeds'}
         </button>
@@ -102,12 +102,12 @@ export function MarketNewsPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search headlines…"
-          className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[11px]"
+          className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[13px]"
         />
         <select
           value={cat}
           onChange={(e) => setCat(e.target.value)}
-          className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[11px]"
+          className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[13px]"
         >
           <option value="ALL">All categories</option>
           <option value="MONETARY">Monetary</option>
@@ -116,19 +116,19 @@ export function MarketNewsPage() {
           <option value="EQUITY">Equity</option>
           <option value="EARNINGS">Earnings</option>
         </select>
-        <span className="text-[10px] text-[var(--muted)]">
+        <span className="text-[12px] text-[var(--muted)]">
           {loading ? 'Loading…' : `${filtered.length} items`}
         </span>
       </div>
 
       {proximity && (
-        <div className="rounded border border-[var(--amber)]/40 bg-[var(--bg-panel)] px-2 py-1 text-[11px] text-[var(--amber)]">
+        <div className="rounded border border-[var(--amber)]/40 bg-[var(--bg-panel)] px-2 py-1 text-[13px] text-[var(--amber)]">
           Event proximity: {proximity.name} in ~{proximity.hours.toFixed(1)}h (caution only — not a
           trade signal)
         </div>
       )}
 
-      {error && <div className="text-[11px] text-[var(--red)]">{error}</div>}
+      {error && <div className="text-[13px] text-[var(--red)]">{error}</div>}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[1fr_280px]">
         <div className="min-h-0 overflow-auto rounded border border-[var(--border)] bg-[var(--bg-panel)]">
@@ -145,7 +145,7 @@ export function MarketNewsPage() {
               className="flex w-full flex-col gap-0.5 border-b border-[var(--border)] px-3 py-2 text-left hover:bg-[var(--bg-elevated)]"
             >
               <div className="text-xs font-medium">{it.headline}</div>
-              <div className="flex flex-wrap gap-2 text-[10px] text-[var(--muted)]">
+              <div className="flex flex-wrap gap-2 text-[12px] text-[var(--muted)]">
                 <span>{it.publisher}</span>
                 <span>{fmtNy(it.published_at ?? it.first_observed_at)}</span>
                 <span>{it.event_category}</span>
@@ -158,9 +158,9 @@ export function MarketNewsPage() {
 
         <aside className="flex min-h-0 flex-col gap-3 overflow-auto">
           <section className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-2">
-            <h2 className="mb-1 text-[10px] uppercase text-[var(--muted)]">Article</h2>
+            <h2 className="mb-1 text-[12px] uppercase text-[var(--muted)]">Article</h2>
             {selected ? (
-              <div className="space-y-2 text-[11px]">
+              <div className="space-y-2 text-[13px]">
                 <p className="font-medium">{selected.headline}</p>
                 <p className="text-[var(--muted)]">{selected.summary || 'Headline only / excerpt'}</p>
                 <a
@@ -171,25 +171,25 @@ export function MarketNewsPage() {
                 >
                   Open source
                 </a>
-                <p className="text-[10px] text-[var(--muted)]">
+                <p className="text-[12px] text-[var(--muted)]">
                   First observed {fmtNy(selected.first_observed_at)} · Published{' '}
                   {fmtNy(selected.published_at)}
                 </p>
               </div>
             ) : (
-              <p className="text-[11px] text-[var(--muted)]">Select a headline</p>
+              <p className="text-[13px] text-[var(--muted)]">Select a headline</p>
             )}
           </section>
 
           <section className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-2">
-            <h2 className="mb-1 text-[10px] uppercase text-[var(--muted)]">
+            <h2 className="mb-1 text-[12px] uppercase text-[var(--muted)]">
               Economic calendar
             </h2>
             {events.length === 0 ? (
-              <p className="text-[11px] text-[var(--muted)]">No upcoming seeded events</p>
+              <p className="text-[13px] text-[var(--muted)]">No upcoming seeded events</p>
             ) : (
               events.map((ev) => (
-                <div key={ev.event_id} className="mb-2 border-b border-[var(--border)] pb-2 text-[11px]">
+                <div key={ev.event_id} className="mb-2 border-b border-[var(--border)] pb-2 text-[13px]">
                   <div className="font-medium">{ev.name}</div>
                   <div className="text-[var(--muted)]">
                     {fmtNy(ev.scheduled_at)} · {ev.release_status} · {ev.category}
@@ -198,12 +198,12 @@ export function MarketNewsPage() {
                     href={ev.official_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[10px] text-[var(--accent)]"
+                    className="text-[12px] text-[var(--accent)]"
                   >
                     Official source
                   </a>
                   {ev.consensus_value == null && (
-                    <div className="text-[10px] text-[var(--muted)]">No consensus invented</div>
+                    <div className="text-[12px] text-[var(--muted)]">No consensus invented</div>
                   )}
                 </div>
               ))

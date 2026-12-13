@@ -6,7 +6,9 @@ use axum::response::IntoResponse;
 use axum::Json;
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
-use optiondesk_ai_providers::{rsi_evidence, AiRuntimeSettings, MarketContextPayload};
+use optiondesk_ai_providers::{
+    rsi_evidence, AiRuntimeSettings, AnalysisMode, MarketContextPayload,
+};
 use optiondesk_core::{DataState, Timeframe};
 use optiondesk_indicators::compute_snapshot;
 use optiondesk_market_data::{MarketEvent, MarketSnapshot};
@@ -269,6 +271,92 @@ pub async fn forward_test_status(State(state): State<AppState>) -> Json<serde_js
     }))
 }
 
+pub async fn diagnostics(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let data_dir = state.data_dir.clone();
+    let mut files = Vec::new();
+    let mut total_bytes: u64 = 0;
+    if let Ok(rd) = std::fs::read_dir(&data_dir) {
+        for entry in rd.flatten() {
+            let path = entry.path();
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_string();
+            // Never list credential-bearing filenames with contents; only sizes.
+            if name.eq_ignore_ascii_case(".env")
+                || name.contains("secret")
+                || name.contains("token")
+                || name.ends_with(".key")
+            {
+                files.push(json!({
+                    "name": name,
+                    "bytes": null,
+                    "note": "sensitive path — size omitted"
+                }));
+                continue;
+            }
+            if let Ok(meta) = entry.metadata() {
+                if meta.is_file() {
+                    let len = meta.len();
+                    total_bytes = total_bytes.saturating_add(len);
+                    files.push(json!({ "name": name, "bytes": len }));
+                }
+            }
+        }
+    }
+    let ai = state.ai_settings.get();
+    let gemini = state.ai.registry().gemini_key_status();
+    Json(json!({
+        "ok": true,
+        "version": env!("CARGO_PKG_VERSION"),
+        "git_sha": option_env!("OPTIONDESK_GIT_SHA").unwrap_or("unknown"),
+        "data_dir": data_dir.display().to_string(),
+        "storage_bytes": total_bytes,
+        "files": files,
+        "ai": {
+            "provider": ai.provider,
+            "model": ai.model,
+            "analysis_mode": ai.analysis_mode,
+            "cloud_opt_in": ai.cloud_opt_in,
+            "gemini_configured": gemini.configured,
+            "gemini_source": gemini.source,
+            "gemini_masked": gemini.masked,
+        },
+        "market": {
+            "symbol": state.symbol.read().clone(),
+            "poll_interval_seconds": state.config.market_data.poll_interval_seconds,
+            "provider": state.config.market_data.provider,
+            "mode": state.config.market_data.mode,
+        },
+        "forward_test_log": state.forward_log.path_hint(),
+        "session_token_required": state.require_session_token,
+        "note": "Diagnostic report excludes raw API keys and session tokens"
+    }))
+}
+
+pub async fn storage_clear_cache(
+    State(state): State<AppState>,
+) -> Json<serde_json::Value> {
+    // Only clear AI analysis cache on disk if present — never wipe SQLite research/news DBs here.
+    let cache_path = state.data_dir.join("ai_analysis_cache.json");
+    let removed = if cache_path.exists() {
+        match std::fs::remove_file(&cache_path) {
+            Ok(()) => true,
+            Err(e) => {
+                return Json(json!({ "ok": false, "error": e.to_string() }));
+            }
+        }
+    } else {
+        false
+    };
+    Json(json!({
+        "ok": true,
+        "removed_ai_cache_file": removed,
+        "note": "Research/news SQLite databases were not modified"
+    }))
+}
+
 pub async fn market_status(State(state): State<AppState>) -> Json<serde_json::Value> {
     let symbol = state.symbol.read().clone();
     let tf = state.poller.chart_timeframe();
@@ -502,17 +590,45 @@ pub async fn options_chain() -> Json<serde_json::Value> {
 
 pub async fn ai_status(State(state): State<AppState>) -> Json<serde_json::Value> {
     let settings = state.ai_settings.get();
-    match state.ai.provider().connection_status().await {
+    let gemini = state.ai.registry().gemini_key_status();
+    match state
+        .ai
+        .registry()
+        .connection_status_for(&settings.provider)
+        .await
+    {
         Ok(mut status) => {
-            status.active_model = settings.model.clone();
+            status.active_model = if settings.provider.eq_ignore_ascii_case("gemini") {
+                settings.gemini_model.clone()
+            } else {
+                settings.model.clone()
+            };
             status.embedding_model = settings.embedding_model.clone();
-            Json(serde_json::to_value(status).unwrap_or(json!({})))
+            let mut v = serde_json::to_value(status).unwrap_or(json!({}));
+            if let Some(obj) = v.as_object_mut() {
+                obj.insert("analysis_mode".into(), json!(settings.analysis_mode));
+                obj.insert("cloud_opt_in".into(), json!(settings.cloud_opt_in));
+                obj.insert(
+                    "gemini_key".into(),
+                    json!({
+                        "configured": gemini.configured,
+                        "source": gemini.source,
+                        "masked": gemini.masked,
+                    }),
+                );
+            }
+            Json(v)
         }
         Err(e) => Json(json!({
             "provider": settings.provider,
             "connected": false,
             "message": e.to_string(),
             "active_model": settings.model,
+            "gemini_key": {
+                "configured": gemini.configured,
+                "source": gemini.source,
+                "masked": gemini.masked,
+            }
         })),
     }
 }
@@ -525,19 +641,141 @@ pub async fn ai_settings_put(
     State(state): State<AppState>,
     Json(body): Json<AiRuntimeSettings>,
 ) -> Json<AiRuntimeSettings> {
+    let prev = state.ai_settings.get();
     let updated = state.ai_settings.update(|s| *s = body);
-    Json(updated)
+    // Refresh provider clients when switching providers or endpoints.
+    if updated.provider != prev.provider {
+        let _ = state.ai.registry().switch_provider(&updated.provider);
+    } else if updated.provider.eq_ignore_ascii_case("ollama") {
+        state.ai.registry().refresh_ollama();
+    } else if updated.provider.eq_ignore_ascii_case("gemini") {
+        let _ = state.ai.registry().refresh_gemini();
+    }
+    Json(state.ai_settings.get())
 }
 
-pub async fn ai_test_connection(State(state): State<AppState>) -> Json<serde_json::Value> {
-    match state.ai.provider().connection_status().await {
-        Ok(s) => Json(serde_json::to_value(s).unwrap_or(json!({}))),
-        Err(e) => Json(json!({"connected": false, "message": e.to_string()})),
+#[derive(Debug, Deserialize)]
+pub struct ProviderSwitchRequest {
+    pub provider: String,
+}
+
+pub async fn ai_provider_switch(
+    State(state): State<AppState>,
+    Json(body): Json<ProviderSwitchRequest>,
+) -> Json<serde_json::Value> {
+    match state.ai.registry().switch_provider(&body.provider) {
+        Ok(name) => {
+            let settings = state.ai_settings.get();
+            Json(json!({
+                "ok": true,
+                "provider": name,
+                "model": settings.model,
+                "gemini_model": settings.gemini_model,
+                "cloud_opt_in": settings.cloud_opt_in,
+            }))
+        }
+        Err(e) => Json(json!({ "ok": false, "error": e.to_string() })),
+    }
+}
+
+pub async fn ai_gemini_secret_status(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let status = state.ai.registry().gemini_key_status();
+    Json(json!({
+        "configured": status.configured,
+        "source": status.source,
+        "masked": status.masked,
+        // Never include the raw key.
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct GeminiSecretPut {
+    pub api_key: String,
+}
+
+pub async fn ai_gemini_secret_put(
+    State(state): State<AppState>,
+    Json(body): Json<GeminiSecretPut>,
+) -> Json<serde_json::Value> {
+    match state.ai.registry().store_gemini_key(&body.api_key) {
+        Ok(()) => {
+            let status = state.ai.registry().gemini_key_status();
+            Json(json!({
+                "ok": true,
+                "configured": status.configured,
+                "source": status.source,
+                "masked": status.masked,
+            }))
+        }
+        Err(e) => Json(json!({ "ok": false, "error": e.to_string() })),
+    }
+}
+
+pub async fn ai_gemini_secret_delete(State(state): State<AppState>) -> Json<serde_json::Value> {
+    match state.ai.registry().clear_gemini_key() {
+        Ok(()) => Json(json!({ "ok": true, "configured": false })),
+        Err(e) => Json(json!({ "ok": false, "error": e.to_string() })),
+    }
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct AiTestConnectionBody {
+    #[serde(default)]
+    pub provider: Option<String>,
+}
+
+pub async fn ai_test_connection(
+    State(state): State<AppState>,
+    Json(body): Json<AiTestConnectionBody>,
+) -> Json<serde_json::Value> {
+    let requested = body
+        .provider
+        .filter(|p| !p.trim().is_empty());
+    let provider = requested.unwrap_or_else(|| state.ai_settings.get().provider);
+    // Test the requested provider without requiring a prior Save click.
+    match state.ai.registry().connection_status_for(&provider).await {
+        Ok(mut s) => {
+            s.provider = provider.clone();
+            let settings = state.ai_settings.get();
+            if provider.eq_ignore_ascii_case("gemini") {
+                s.active_model = settings.gemini_model.clone();
+                s.embedding_model.clear();
+            } else if provider.eq_ignore_ascii_case("ollama") {
+                s.active_model = settings.model.clone();
+                s.embedding_model = settings.embedding_model.clone();
+            }
+            let mut v = serde_json::to_value(s).unwrap_or(json!({}));
+            if let Some(obj) = v.as_object_mut() {
+                obj.insert("tested_provider".into(), json!(provider));
+                obj.insert(
+                    "active_settings_provider".into(),
+                    json!(settings.provider),
+                );
+            }
+            Json(v)
+        }
+        Err(e) => Json(json!({
+            "connected": false,
+            "provider": provider,
+            "message": e.to_string()
+        })),
     }
 }
 
 pub async fn ai_test_inference(State(state): State<AppState>) -> Json<serde_json::Value> {
     let cfg = state.ai_settings.get();
+    if cfg.provider.eq_ignore_ascii_case("gemini") && !cfg.cloud_opt_in {
+        return Json(json!({
+            "ok": false,
+            "error": "Enable cloud_opt_in before Gemini inference tests",
+            "decision": "BLOCKED"
+        }));
+    }
+    let model = if cfg.provider.eq_ignore_ascii_case("gemini") {
+        cfg.gemini_model.clone()
+    } else {
+        cfg.model.clone()
+    };
     let ctx = MarketContextPayload {
         symbol: "SPY".into(),
         timeframe: "test".into(),
@@ -577,7 +815,7 @@ pub async fn ai_test_inference(State(state): State<AppState>) -> Json<serde_json
         .provider()
         .analyze_agent(
             "technical",
-            &cfg.model,
+            &model,
             &ctx,
             cfg.temperature,
             cfg.timeout_seconds.min(45),
@@ -586,21 +824,31 @@ pub async fn ai_test_inference(State(state): State<AppState>) -> Json<serde_json
     {
         Ok((analysis, latency_ms)) => Json(json!({
             "ok": true,
-            "model": cfg.model,
+            "provider": cfg.provider,
+            "model": model,
             "latency_ms": latency_ms,
             "analysis": analysis,
             "decision": "BLOCKED"
         })),
         Err(e) => Json(json!({
             "ok": false,
-            "model": cfg.model,
+            "provider": cfg.provider,
+            "model": model,
             "error": e.to_string(),
             "decision": "BLOCKED"
         })),
     }
 }
 
-pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value> {
+#[derive(Debug, Deserialize, Default)]
+pub struct AnalyzeQuery {
+    pub mode: Option<String>,
+}
+
+pub async fn ai_analyze(
+    State(state): State<AppState>,
+    Query(q): Query<AnalyzeQuery>,
+) -> Json<serde_json::Value> {
     let symbol = state.symbol.read().clone();
     // Canonical AI context always uses M5 strategy feed — never the visual chart TF.
     let Some(snap) = state.cache.get(&symbol, Timeframe::M5) else {
@@ -681,15 +929,16 @@ pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value
         .rev()
         .find(|c| !c.incomplete)
         .map(|c| c.time);
+    // Cache identity uses market evidence only — not wall-clock request time.
     let evidence_snapshot_id = {
         use sha2::{Digest, Sha256};
         let raw = format!(
-            "{}|{}|{:?}|{:?}|{}",
+            "{}|{}|{:?}|{:?}|{:?}",
             symbol,
             Timeframe::M5.as_str(),
             completed_candle,
             snap.provenance.exchange_timestamp,
-            analysis_ts.timestamp()
+            snap.quote.price,
         );
         hex::encode(Sha256::digest(raw.as_bytes()))[..24].to_string()
     };
@@ -797,9 +1046,15 @@ pub async fn ai_analyze(State(state): State<AppState>) -> Json<serde_json::Value
         },
     };
 
-    let bundle = state.ai.analyze(ctx).await;
+    let mode = q
+        .mode
+        .as_deref()
+        .map(AnalysisMode::parse)
+        .unwrap_or_else(|| state.ai_settings.mode());
+    let bundle = state.ai.analyze_with_mode(ctx, Some(mode)).await;
     let mut out = serde_json::to_value(bundle).unwrap_or(json!({}));
     if let Some(obj) = out.as_object_mut() {
+        obj.insert("analysis_mode".into(), json!(mode.as_str()));
         obj.insert("deterministic".into(), deterministic);
         obj.insert(
             "note".into(),
@@ -990,6 +1245,7 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
     let (mut sender, mut receiver) = socket.split();
     let mut market_rx = state.poller.subscribe();
     let mut research_rx = state.research.subscribe();
+    let mut companion_rx = state.companion.subscribe();
 
     let symbol = state.symbol.read().clone();
     // Per-connection chart TF — independent of other browser clients.
@@ -1030,6 +1286,18 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
             "type": "research.event",
             "seq": ev.seq,
             "payload": ev.payload,
+        });
+        if !send_ws_text(&mut sender, payload).await {
+            state.poller.unsubscribe_chart_timeframe(*client_tf.read());
+            return;
+        }
+    }
+
+    {
+        let snap = state.companion.snapshot();
+        let payload = json!({
+            "type": "companion.state.changed",
+            "payload": snap,
         });
         if !send_ws_text(&mut sender, payload).await {
             state.poller.unsubscribe_chart_timeframe(*client_tf.read());
@@ -1106,6 +1374,34 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
                         Err(RecvError::Closed) => break,
                     }
                 }
+                result = companion_rx.recv() => {
+                    match result {
+                        Ok(ev) => {
+                            let type_name = match ev.kind {
+                                optiondesk_companion_engine::CompanionEventKind::StateChanged => "companion.state.changed",
+                                optiondesk_companion_engine::CompanionEventKind::AlertCreated => "companion.alert.created",
+                                optiondesk_companion_engine::CompanionEventKind::AlertAcknowledged => "companion.alert.acknowledged",
+                                optiondesk_companion_engine::CompanionEventKind::AnalysisStarted => "companion.analysis.started",
+                                optiondesk_companion_engine::CompanionEventKind::AnalysisCompleted => "companion.analysis.completed",
+                                optiondesk_companion_engine::CompanionEventKind::MessageCreated => "companion.message.created",
+                                optiondesk_companion_engine::CompanionEventKind::ProviderChanged => "companion.provider.changed",
+                                optiondesk_companion_engine::CompanionEventKind::SessionSummary => "companion.session.summary",
+                                optiondesk_companion_engine::CompanionEventKind::SettingsChanged => "companion.settings.changed",
+                            };
+                            let payload = json!({
+                                "type": type_name,
+                                "payload": ev.payload,
+                            });
+                            if let Ok(msg) = serde_json::to_string(&payload) {
+                                if sender.send(Message::Text(msg.into())).await.is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        Err(RecvError::Lagged(_)) => continue,
+                        Err(RecvError::Closed) => break,
+                    }
+                }
             }
         }
     });
@@ -1138,4 +1434,101 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
     }
     state.poller.unsubscribe_chart_timeframe(*client_tf.read());
     send_task.abort();
+}
+
+pub async fn companion_status(State(state): State<AppState>) -> Json<Value> {
+    Json(serde_json::to_value(state.companion.snapshot()).unwrap_or(json!({})))
+}
+
+pub async fn companion_alerts(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({ "alerts": state.companion.list_alerts(50) }))
+}
+
+pub async fn companion_settings_get(State(state): State<AppState>) -> Json<Value> {
+    Json(serde_json::to_value(state.companion.settings().get()).unwrap_or(json!({})))
+}
+
+pub async fn companion_settings_put(
+    State(state): State<AppState>,
+    Json(body): Json<optiondesk_companion_engine::CompanionSettings>,
+) -> Result<Json<Value>, (axum::http::StatusCode, String)> {
+    match state.companion.update_settings(body) {
+        Ok(next) => Ok(Json(serde_json::to_value(next).unwrap_or(json!({})))),
+        Err(e) => Err((axum::http::StatusCode::BAD_REQUEST, e)),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CompanionChatRequest {
+    pub message: String,
+}
+
+pub async fn companion_chat(
+    State(state): State<AppState>,
+    Json(body): Json<CompanionChatRequest>,
+) -> Json<Value> {
+    let snap = state.companion.snapshot();
+    let snap_v = serde_json::to_value(&snap).unwrap_or(json!({}));
+    let reply = optiondesk_companion_engine::CompanionMonitor::deterministic_chat(
+        &snap_v,
+        &body.message,
+    );
+    state.companion.publish(
+        optiondesk_companion_engine::CompanionEventKind::MessageCreated,
+        json!({ "role": "dash", "text": reply }),
+    );
+    Json(json!({
+        "ok": true,
+        "level": 1,
+        "reply": reply,
+        "market_intel": snap.market_intel,
+        "signal_id": snap.last_signal_id,
+        "data_quality": snap.data_quality,
+    }))
+}
+
+pub async fn companion_analyze(State(state): State<AppState>) -> Json<Value> {
+    // Phase 1: Level-1 only — no LLM storm. Explicit analyze refreshes bubble from snapshot.
+    let snap = state.companion.snapshot();
+    state.companion.publish(
+        optiondesk_companion_engine::CompanionEventKind::AnalysisCompleted,
+        json!({
+            "level": 1,
+            "market_intel": snap.market_intel,
+            "bubble": snap.bubble,
+            "note": "Level-1 deterministic summary. Use AI Analyze for specialist agents.",
+        }),
+    );
+    Json(json!({
+        "ok": true,
+        "level": 1,
+        "snapshot": snap,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CompanionAckRequest {
+    pub alert_id: String,
+}
+
+pub async fn companion_alert_ack(
+    State(state): State<AppState>,
+    Json(body): Json<CompanionAckRequest>,
+) -> Json<Value> {
+    let ok = state.companion.acknowledge_alert(&body.alert_id);
+    Json(json!({ "ok": ok }))
+}
+
+pub async fn companion_history_clear(State(state): State<AppState>) -> Json<Value> {
+    match state.companion.clear_history() {
+        Ok(()) => Json(json!({ "ok": true })),
+        Err(e) => Json(json!({ "ok": false, "error": e })),
+    }
+}
+
+pub async fn companion_position_reset(State(state): State<AppState>) -> Json<Value> {
+    match state.companion.reset_position() {
+        Ok(()) => Json(json!({ "ok": true, "snapshot": state.companion.snapshot() })),
+        Err(e) => Json(json!({ "ok": false, "error": e })),
+    }
 }

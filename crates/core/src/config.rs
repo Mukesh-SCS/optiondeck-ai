@@ -20,14 +20,21 @@ pub struct AiConfig {
     pub enabled: bool,
     pub provider: String,
     pub model: String,
+    pub gemini_model: String,
     pub embedding_model: String,
     pub base_url: String,
     pub temperature: f32,
     pub timeout_seconds: u64,
+    /// Overall wall-clock budget for a multi-agent analysis request.
+    pub analysis_budget_seconds: u64,
     pub context_window: u32,
+    pub max_output_tokens: u32,
     pub max_concurrent_requests: usize,
     pub automatic_analysis: bool,
     pub cache_ttl_seconds: u64,
+    /// offline | fast | specialist | deep
+    pub analysis_mode: String,
+    pub cloud_opt_in: bool,
 }
 
 impl Default for AiConfig {
@@ -36,14 +43,19 @@ impl Default for AiConfig {
             enabled: true,
             provider: "ollama".into(),
             model: "qwen3:4b-instruct".into(),
+            gemini_model: "gemini-flash-lite-latest".into(),
             embedding_model: "embeddinggemma:latest".into(),
             base_url: "http://127.0.0.1:11434".into(),
             temperature: 0.1,
-            timeout_seconds: 60,
-            context_window: 8192,
+            timeout_seconds: 45,
+            analysis_budget_seconds: 90,
+            context_window: 4096,
+            max_output_tokens: 2048,
             max_concurrent_requests: 1,
             automatic_analysis: false,
             cache_ttl_seconds: 120,
+            analysis_mode: "fast".into(),
+            cloud_opt_in: false,
         }
     }
 }

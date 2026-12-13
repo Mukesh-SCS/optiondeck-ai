@@ -1,0 +1,121 @@
+2026-12-13T04:28:14.344215Z  INFO optiondesk_ai: starting OptionDesk AI server paths=ServerPaths { config_path: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\configs\\default.toml", data_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data", skills_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\skills", static_dir: Some("apps/web/dist"), bind: "127.0.0.1:8080" }
+2026-12-13T04:28:14.703898Z  INFO optiondesk_server: initial market snapshot loaded (canonical strategy TF=5m) candles=391 state=Stale price=Some(705.29)
+2026-12-13T04:28:14.705028Z  INFO optiondesk_market_data::poller: market poller started (strategy feed independent of chart TF; concurrent supporting TFs) provider="yahoo" symbol=SPY interval_secs=60 strategy_tf=5m
+2026-12-13T04:28:14.709368Z  INFO optiondesk_server::research: skill registry loaded skills=13
+2026-12-13T04:28:14.715650Z  INFO optiondesk_server::research: research worker started (canonical 5m + lifecycle heartbeat)
+2026-12-13T04:28:14.716052Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:28:14.960425Z  INFO optiondesk_server: OptionDesk AI listening (loopback CORS + session token) addr=127.0.0.1:8080 bound_origin=http://127.0.0.1:8080
+2026-12-13T04:28:14.960691Z  INFO optiondesk_server: OptionDesk AI ready at http://127.0.0.1:8080 (session token written to data/.session_token)
+2026-12-13T04:28:15.001175Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:28:15.173526Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_monetary" items=15 n_new=15
+2026-12-13T04:28:15.422196Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_all" items=20 n_new=20
+2026-12-13T04:28:15.832015Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=20
+2026-12-13T04:28:16.231835Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:28:16.235673Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T04:29:14.805895Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:30:14.826947Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:30:56.335676Z  INFO optiondesk_ai_providers::secrets: Gemini API key stored in OS credential manager
+2026-12-13T04:31:14.818506Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:32:14.823015Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:32:56.663294Z  INFO optiondesk_ai: starting OptionDesk AI server paths=ServerPaths { config_path: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\configs\\default.toml", data_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data", skills_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\skills", static_dir: Some("apps/web/dist"), bind: "127.0.0.1:8080" }
+2026-12-13T04:32:57.007174Z  INFO optiondesk_server: initial market snapshot loaded (canonical strategy TF=5m) candles=391 state=Stale price=Some(705.29)
+2026-12-13T04:32:57.009824Z  INFO optiondesk_market_data::poller: market poller started (strategy feed independent of chart TF; concurrent supporting TFs) provider="yahoo" symbol=SPY interval_secs=60 strategy_tf=5m
+2026-12-13T04:32:57.013175Z  INFO optiondesk_server::research: skill registry loaded skills=13
+2026-12-13T04:32:57.015328Z  INFO optiondesk_server::research: research worker started (canonical 5m + lifecycle heartbeat)
+2026-12-13T04:32:57.015491Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:32:57.101751Z  INFO optiondesk_server: OptionDesk AI listening (loopback CORS + session token) addr=127.0.0.1:8080 bound_origin=http://127.0.0.1:8080
+2026-12-13T04:32:57.102073Z  INFO optiondesk_server: OptionDesk AI ready at http://127.0.0.1:8080 (session token written to data/.session_token)
+2026-12-13T04:32:57.131399Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:32:57.364146Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_monetary" items=15 n_new=0
+2026-12-13T04:32:57.744028Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_all" items=20 n_new=0
+2026-12-13T04:32:58.103645Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:32:58.445406Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:32:58.453285Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T04:33:57.132090Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:34:57.228215Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:35:34.540213Z  INFO optiondesk_ai_providers::registry: switched AI provider to gemini
+2026-12-13T04:35:57.181231Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:36:57.241019Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:37:57.275266Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:37:58.570714Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:37:58.575189Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T04:38:08.948417Z  INFO optiondesk_ai_providers::registry: switched AI provider to gemini
+2026-12-13T04:38:30.090351Z  INFO optiondesk_ai_providers::registry: switched AI provider to gemini
+2026-12-13T04:38:34.169662Z  INFO optiondesk_ai_providers::agents: running analysis roles=["technical"] mode="fast" model=gemini-flash-latest provider=gemini
+2026-12-13T04:38:44.765611Z  WARN optiondesk_ai_providers::agents: agent analysis failed agent="technical" error=invalid response: model did not return parseable JSON
+2026-12-13T04:38:57.252844Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:39:18.860155Z  INFO optiondesk_ai_providers::agents: running analysis roles=["technical"] mode="fast" model=gemini-flash-latest provider=gemini
+2026-12-13T04:39:39.735692Z  WARN optiondesk_ai_providers::agents: agent analysis failed agent="technical" error=invalid response: model did not return parseable JSON
+2026-12-13T04:39:39.735775Z  WARN optiondesk_ai_providers::agents: AI provider circuit opened failures=2
+2026-12-13T04:39:57.306983Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:40:57.308463Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:41:57.291757Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:42:57.338392Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:42:59.011663Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:42:59.016736Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T04:43:57.555558Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:44:34.722959Z  INFO optiondesk_ai: starting OptionDesk AI server paths=ServerPaths { config_path: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\configs\\default.toml", data_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data", skills_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\skills", static_dir: Some("apps/web/dist"), bind: "127.0.0.1:8080" }
+2026-12-13T04:44:35.034831Z  INFO optiondesk_server: initial market snapshot loaded (canonical strategy TF=5m) candles=391 state=Stale price=Some(705.29)
+2026-12-13T04:44:35.035086Z  INFO optiondesk_market_data::poller: market poller started (strategy feed independent of chart TF; concurrent supporting TFs) provider="yahoo" symbol=SPY interval_secs=60 strategy_tf=5m
+2026-12-13T04:44:35.041022Z  INFO optiondesk_server::research: skill registry loaded skills=13
+2026-12-13T04:44:35.043497Z  INFO optiondesk_server::research: research worker started (canonical 5m + lifecycle heartbeat)
+2026-12-13T04:44:35.043657Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:44:35.154924Z  INFO optiondesk_server: OptionDesk AI listening (loopback CORS + session token) addr=127.0.0.1:8080 bound_origin=http://127.0.0.1:8080
+2026-12-13T04:44:35.155230Z  INFO optiondesk_server: OptionDesk AI ready at http://127.0.0.1:8080 (session token written to data/.session_token)
+2026-12-13T04:44:35.169583Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:44:35.484467Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_monetary" items=15 n_new=0
+2026-12-13T04:44:35.916109Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_all" items=20 n_new=0
+2026-12-13T04:44:36.755577Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:44:37.155414Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:44:37.160070Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T04:44:49.959857Z  INFO optiondesk_ai_providers::agents: running analysis roles=["technical"] mode="fast" model=gemini-flash-lite-latest provider=gemini
+2026-12-13T04:44:50.187236Z  WARN optiondesk_ai_providers::agents: agent analysis failed agent="technical" error=invalid response: Gemini bad request: {
+  "error": {
+    "code": 400,
+    "message": "Request contains an invalid argument.",
+    "status": "INVALID_ARGUMENT"
+  }
+}
+
+2026-12-13T04:45:35.149853Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:46:35.189563Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:47:48.078707Z  INFO optiondesk_ai: starting OptionDesk AI server paths=ServerPaths { config_path: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\configs\\default.toml", data_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data", skills_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\skills", static_dir: Some("apps/web/dist"), bind: "127.0.0.1:8080" }
+2026-12-13T04:47:49.370688Z  INFO optiondesk_server: initial market snapshot loaded (canonical strategy TF=5m) candles=391 state=Stale price=Some(705.29)
+2026-12-13T04:47:49.372324Z  INFO optiondesk_market_data::poller: market poller started (strategy feed independent of chart TF; concurrent supporting TFs) provider="yahoo" symbol=SPY interval_secs=60 strategy_tf=5m
+2026-12-13T04:47:49.374912Z  INFO optiondesk_server::research: skill registry loaded skills=13
+2026-12-13T04:47:49.378332Z  INFO optiondesk_server::research: research worker started (canonical 5m + lifecycle heartbeat)
+2026-12-13T04:47:49.378534Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:47:49.472290Z  INFO optiondesk_server: OptionDesk AI listening (loopback CORS + session token) addr=127.0.0.1:8080 bound_origin=http://127.0.0.1:8080
+2026-12-13T04:47:49.472511Z  INFO optiondesk_server: OptionDesk AI ready at http://127.0.0.1:8080 (session token written to data/.session_token)
+2026-12-13T04:47:49.523897Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:47:49.672304Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_monetary" items=15 n_new=0
+2026-12-13T04:47:49.871256Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_all" items=20 n_new=0
+2026-12-13T04:47:50.263207Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:47:50.589082Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:47:50.592989Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T04:47:58.472789Z  INFO optiondesk_ai_providers::agents: running analysis roles=["technical"] mode="fast" model=gemini-flash-lite-latest provider=gemini
+2026-12-13T04:48:49.576629Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:49:05.638660Z  INFO optiondesk_ai_providers::registry: switched AI provider to gemini
+2026-12-13T04:49:49.567377Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:50:41.853727Z  INFO optiondesk_ai_providers::agents: running analysis roles=["technical"] mode="fast" model=gemini-flash-lite-latest provider=gemini
+2026-12-13T04:50:49.775149Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:51:49.597907Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:53:30.064044Z  INFO optiondesk_ai: starting OptionDesk AI server paths=ServerPaths { config_path: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\configs\\default.toml", data_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data", skills_dir: "C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\skills", static_dir: Some("apps/web/dist"), bind: "127.0.0.1:8080" }
+2026-12-13T04:53:30.397997Z  INFO optiondesk_server: initial market snapshot loaded (canonical strategy TF=5m) candles=391 state=Stale price=Some(705.29)
+2026-12-13T04:53:30.398220Z  INFO optiondesk_market_data::poller: market poller started (strategy feed independent of chart TF; concurrent supporting TFs) provider="yahoo" symbol=SPY interval_secs=60 strategy_tf=5m
+2026-12-13T04:53:30.405794Z  INFO optiondesk_server::research: skill registry loaded skills=14
+2026-12-13T04:53:30.410435Z  INFO optiondesk_companion_engine::scheduler: Dash idle animator started
+2026-12-13T04:53:30.410462Z  INFO optiondesk_server::research: research worker started (canonical 5m + lifecycle heartbeat)
+2026-12-13T04:53:30.410758Z  INFO optiondesk_server::companion: Dash companion worker started
+2026-12-13T04:53:30.411050Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:53:30.537429Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:53:30.540148Z  INFO optiondesk_server: OptionDesk AI listening (loopback CORS + session token) addr=127.0.0.1:8080 bound_origin=http://127.0.0.1:8080
+2026-12-13T04:53:30.540405Z  INFO optiondesk_server: OptionDesk AI ready at http://127.0.0.1:8080 (session token written to data/.session_token)
+2026-12-13T04:53:30.780964Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_monetary" items=15 n_new=0
+2026-12-13T04:53:31.063887Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_all" items=20 n_new=0
+2026-12-13T04:53:31.399530Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:53:31.778485Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T04:53:31.782248Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T04:54:28.150986Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:55:28.195082Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T04:56:28.164853Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed

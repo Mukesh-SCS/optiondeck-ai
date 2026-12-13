@@ -1,0 +1,46 @@
+{
+  "name": "Dash",
+  "version": "1.0.0",
+  "description": "Original OptionDesk AI trading companion mascot (SVG vector).",
+  "license": "MIT",
+  "author": "OptionDesk AI",
+  "assets": {
+    "sprite": "/pets/dash/dash.svg",
+    "format": "svg"
+  },
+  "physicalStates": [
+    "idle",
+    "blinking",
+    "walking_left",
+    "walking_right",
+    "running",
+    "jumping",
+    "sitting",
+    "sleeping",
+    "waking_up",
+    "looking_around",
+    "inspecting_chart",
+    "thinking",
+    "reading_news",
+    "pointing",
+    "warning",
+    "greeting",
+    "dragged"
+  ],
+  "marketIntelStates": [
+    "MARKET_MONITORING",
+    "MARKET_CLOSED",
+    "ANALYZING",
+    "WATCH_CALL",
+    "WATCH_PUT",
+    "CONFIRMED_RESEARCH",
+    "WAITING_FOR_CONFIRMATION",
+    "EXIT_MONITORING",
+    "INVALIDATION_WARNING",
+    "ECONOMIC_EVENT_WARNING",
+    "RISK_BLOCKED",
+    "DATA_STALE",
+    "PROVIDER_OFFLINE",
+    "SLEEPING"
+  ]
+}

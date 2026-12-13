@@ -1,0 +1,225 @@
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:28:14.716102500+00:00","type":"provider.status"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113294,"session":"Weekend"},"ts":"2026-12-13T04:28:14.921492600+00:00","type":"research.candle_eval"}
+{"payload":{"addr":"127.0.0.1:8080","bound_origin":"http://127.0.0.1:8080"},"ts":"2026-12-13T04:28:14.960461900+00:00","type":"server.started"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:28:14.972190600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:28:15.001218900+00:00","type":"provider.status"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113297,"session":"Weekend"},"ts":"2026-12-13T04:28:17.511321900+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113298,"session":"Weekend"},"ts":"2026-12-13T04:28:18.502335600+00:00","type":"research.candle_eval"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:28:26.136217200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:28:27.593807500+00:00","type":"workspace.saved"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:28:44.786507+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113329,"session":"Weekend"},"ts":"2026-12-13T04:28:49.112129800+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113329,"session":"Weekend"},"ts":"2026-12-13T04:28:49.213755800+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113330,"session":"Weekend"},"ts":"2026-12-13T04:28:50.854971800+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113332,"session":"Weekend"},"ts":"2026-12-13T04:28:52.018767500+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113332,"session":"Weekend"},"ts":"2026-12-13T04:28:52.875951600+00:00","type":"research.candle_eval"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:29:06.937603200+00:00","type":"workspace.saved"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:29:14.802662500+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113354,"session":"Weekend"},"ts":"2026-12-13T04:29:14.805569+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:29:14.805962700+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:29:44.800040800+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:30:14.824422700+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113414,"session":"Weekend"},"ts":"2026-12-13T04:30:14.826648400+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:30:14.826997900+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:30:44.814423200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:31:14.813368600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113474,"session":"Weekend"},"ts":"2026-12-13T04:31:14.818103200+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:31:14.818558+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:31:44.842300300+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:32:14.790177900+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113534,"session":"Weekend"},"ts":"2026-12-13T04:32:14.822695600+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:32:14.823054500+00:00","type":"provider.status"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113536,"session":"Weekend"},"ts":"2026-12-13T04:32:16.882165600+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:32:57.015520500+00:00","type":"provider.status"}
+{"payload":{"addr":"127.0.0.1:8080","bound_origin":"http://127.0.0.1:8080"},"ts":"2026-12-13T04:32:57.101790800+00:00","type":"server.started"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:32:57.130637+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113577,"session":"Weekend"},"ts":"2026-12-13T04:32:57.130967+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:32:57.131432200+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:33:27.101700500+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:33:57.086352900+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113637,"session":"Weekend"},"ts":"2026-12-13T04:33:57.131745500+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:33:57.132129800+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:34:27.089447100+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:34:57.111636500+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113697,"session":"Weekend"},"ts":"2026-12-13T04:34:57.227673600+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:34:57.228262800+00:00","type":"provider.status"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113726,"session":"Weekend"},"ts":"2026-12-13T04:35:26.193306300+00:00","type":"research.candle_eval"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:35:27.077755400+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113746,"session":"Weekend"},"ts":"2026-12-13T04:35:46.967575800+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113747,"session":"Weekend"},"ts":"2026-12-13T04:35:47.687298500+00:00","type":"research.candle_eval"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:35:57.081806600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113757,"session":"Weekend"},"ts":"2026-12-13T04:35:57.180866900+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:35:57.181273300+00:00","type":"provider.status"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113778,"session":"Weekend"},"ts":"2026-12-13T04:36:18.937053900+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113779,"session":"Weekend"},"ts":"2026-12-13T04:36:19.370110300+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113779,"session":"Weekend"},"ts":"2026-12-13T04:36:19.504849800+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113779,"session":"Weekend"},"ts":"2026-12-13T04:36:19.696834900+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113780,"session":"Weekend"},"ts":"2026-12-13T04:36:20.879938700+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113781,"session":"Weekend"},"ts":"2026-12-13T04:36:21.126871700+00:00","type":"research.candle_eval"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113781,"session":"Weekend"},"ts":"2026-12-13T04:36:21.269447300+00:00","type":"research.candle_eval"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:36:27.076809100+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:36:57.091699600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113817,"session":"Weekend"},"ts":"2026-12-13T04:36:57.240458300+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:36:57.241090500+00:00","type":"provider.status"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113841,"session":"Weekend"},"ts":"2026-12-13T04:37:21.936620+00:00","type":"research.candle_eval"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:37:27.086587800+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113848,"session":"Weekend"},"ts":"2026-12-13T04:37:28.021534600+00:00","type":"research.candle_eval"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.534832900+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.551875100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.594588800+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.597794400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.601098+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.609914600+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.626644300+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.642891500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.659583500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.675968200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.692789300+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.709591+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.726113500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.742449200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.759669800+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.776003400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.792725100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.809164500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.826413+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.842640100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.859286400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.875693400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.895101700+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.909037400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.925935200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.942882300+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.959690600+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:39.975934200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.125342800+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.202987200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.204288800+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.205574100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.208719200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.254474900+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.255852100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.258010100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.266476900+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.717932400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.766026+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.775485500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.794110+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.811221500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.844213+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.858868+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.877059300+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.892727800+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.908839300+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:37:40.942861600+00:00","type":"workspace.saved"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:37:57.084995200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113877,"session":"Weekend"},"ts":"2026-12-13T04:37:57.274914500+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:37:57.275304600+00:00","type":"provider.status"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:38:02.043742800+00:00","type":"workspace.saved"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:38:27.082932200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:38:57.112675400+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113937,"session":"Weekend"},"ts":"2026-12-13T04:38:57.252319500+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:38:57.252882400+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:39:27.089866800+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:39:57.103332600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":113997,"session":"Weekend"},"ts":"2026-12-13T04:39:57.306340900+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:39:57.307226800+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:40:27.102258500+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:40:57.101146900+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114057,"session":"Weekend"},"ts":"2026-12-13T04:40:57.307215800+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:40:57.308561800+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:41:27.071964100+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:41:57.074139900+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114117,"session":"Weekend"},"ts":"2026-12-13T04:41:57.290688800+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:41:57.291865500+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:42:27.094111900+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:42:57.075994900+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114177,"session":"Weekend"},"ts":"2026-12-13T04:42:57.337512200+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:42:57.338500600+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:43:27.120397+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114207,"session":"Weekend"},"ts":"2026-12-13T04:43:27.541029700+00:00","type":"research.candle_eval"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:49.181144+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:49.851776200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:50.328641900+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:50.741995+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:52.160137600+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:52.659088700+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:53.079653900+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:53.519543+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:55.080861500+00:00","type":"workspace.saved"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:43:57.105996+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114237,"session":"Weekend"},"ts":"2026-12-13T04:43:57.555200200+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:43:57.555597900+00:00","type":"provider.status"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:57.695893500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:58.489979700+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:59.483594100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:43:59.848291100+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:00.442790200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:01.445577200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:02.058833+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:02.988089700+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:03.544137500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:04.446074300+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:04.887367400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:06.124667200+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:06.997085300+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:07.983946500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:08.511057+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:08.977011500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:10.223657500+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:44:10.863735+00:00","type":"workspace.saved"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:44:35.043684600+00:00","type":"provider.status"}
+{"payload":{"addr":"127.0.0.1:8080","bound_origin":"http://127.0.0.1:8080"},"ts":"2026-12-13T04:44:35.154961100+00:00","type":"server.started"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:44:35.168825600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114275,"session":"Weekend"},"ts":"2026-12-13T04:44:35.169194400+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:44:35.169622600+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:45:05.135626200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:45:35.145942700+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114335,"session":"Weekend"},"ts":"2026-12-13T04:45:35.149264700+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:45:35.149929200+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:46:05.112008200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:46:35.134960500+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114395,"session":"Weekend"},"ts":"2026-12-13T04:46:35.188663500+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:46:35.189718100+00:00","type":"provider.status"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:47:49.378562600+00:00","type":"provider.status"}
+{"payload":{"addr":"127.0.0.1:8080","bound_origin":"http://127.0.0.1:8080"},"ts":"2026-12-13T04:47:49.472325300+00:00","type":"server.started"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:47:49.487712300+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114469,"session":"Weekend"},"ts":"2026-12-13T04:47:49.523511600+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:47:49.523923200+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:48:19.444878+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114517,"session":"Weekend"},"ts":"2026-12-13T04:48:37.771425800+00:00","type":"research.candle_eval"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:48:49.469496700+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114529,"session":"Weekend"},"ts":"2026-12-13T04:48:49.576229700+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:48:49.576673100+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:49:19.473260500+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:49:49.469195600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114589,"session":"Weekend"},"ts":"2026-12-13T04:49:49.566492200+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:49:49.567456600+00:00","type":"provider.status"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:49:55.088234400+00:00","type":"workspace.saved"}
+{"payload":{"path":"C:\\Users\\tripa\\Downloads\\Side_hustle_projects\\1GitHub_Projects\\optiondeck-ai\\data\\workspace_prefs.json"},"ts":"2026-12-13T04:49:56.392698100+00:00","type":"workspace.saved"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:50:19.469405900+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:50:49.483768600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114649,"session":"Weekend"},"ts":"2026-12-13T04:50:49.772903+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:50:49.775282+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:51:19.464491800+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:51:49.471025+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114709,"session":"Weekend"},"ts":"2026-12-13T04:51:49.596423700+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:51:49.598032700+00:00","type":"provider.status"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:53:30.411085900+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:53:30.536727300+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114810,"session":"Weekend"},"ts":"2026-12-13T04:53:30.537188300+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:53:30.537570200+00:00","type":"provider.status"}
+{"payload":{"addr":"127.0.0.1:8080","bound_origin":"http://127.0.0.1:8080"},"ts":"2026-12-13T04:53:30.540179500+00:00","type":"server.started"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:53:58.114875300+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:54:28.097867700+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114868,"session":"Weekend"},"ts":"2026-12-13T04:54:28.150517900+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:54:28.151028200+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:54:58.118352200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:55:28.101934100+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114928,"session":"Weekend"},"ts":"2026-12-13T04:55:28.194728+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:55:28.195121100+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:55:58.105542700+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:56:28.118884400+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114988,"session":"Weekend"},"ts":"2026-12-13T04:56:28.164465800+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:56:28.164908500+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:56:58.136386400+00:00","type":"research.lifecycle_heartbeat"}

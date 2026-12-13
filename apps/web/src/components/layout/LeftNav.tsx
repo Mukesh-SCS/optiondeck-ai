@@ -35,18 +35,43 @@ export function LeftNav() {
   return (
     <aside
       className={cn(
-        'flex shrink-0 flex-col border-r border-[var(--border)] bg-[#0a1018] py-2 transition-[width]',
-        collapsed ? 'w-12' : 'w-44',
+        'flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-panel)] py-2 transition-[width]',
+        collapsed ? 'w-12' : 'w-48',
       )}
     >
-      <button
-        type="button"
-        className="mx-1 mb-2 flex items-center justify-end rounded px-2 py-1 text-[var(--muted)] hover:bg-[var(--bg-elevated)]"
-        onClick={() => setCollapsed(!collapsed)}
-        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+      <div
+        className={cn(
+          'mx-1 mb-2 flex items-center gap-2 rounded px-2 py-1.5',
+          collapsed ? 'justify-center' : 'justify-between',
+        )}
       >
-        {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
-      </button>
+        <div className="flex min-w-0 items-center gap-2">
+          <img
+            src="/favicon-32.png"
+            alt="OptionDesk AI"
+            width={24}
+            height={24}
+            className="h-6 w-6 shrink-0 rounded-sm"
+          />
+          {!collapsed && (
+            <span className="truncate text-[13px] font-semibold tracking-tight text-[var(--text)]">
+              OptionDesk AI
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="rounded p-1 text-[var(--muted)] hover:bg-[var(--bg-elevated)]"
+          onClick={() => setCollapsed(!collapsed)}
+          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+        >
+          {collapsed ? (
+            <ChevronRight className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronLeft className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </div>
       {items.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
@@ -54,7 +79,7 @@ export function LeftNav() {
           title={label}
           onClick={() => setNav(id)}
           className={cn(
-            'mx-1 flex items-center gap-2 rounded px-2 py-2 text-left text-[11px]',
+            'mx-1 flex items-center gap-2 rounded px-2 py-2 text-left text-[13px]',
             nav === id
               ? 'bg-[var(--bg-elevated)] text-[var(--text)]'
               : 'text-[var(--muted)] hover:bg-[var(--bg)]',

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AiSettingsPanel } from '../components/AiSettingsPanel'
+import { analyzeMarket } from '../lib/api'
+import { authHeaders } from '../lib/session'
 import { useMarketStore } from '../store/marketStore'
 
 export function AiIntelligencePage() {
@@ -16,8 +18,8 @@ export function AiIntelligencePage() {
   const load = useCallback(async () => {
     try {
       const [i, a] = await Promise.all([
-        fetch('/api/intelligence/current').then((r) => r.json()),
-        fetch('/api/ai/agents').then((r) => r.json()),
+        fetch('/api/intelligence/current', { headers: authHeaders() }).then((r) => r.json()),
+        fetch('/api/ai/agents', { headers: authHeaders() }).then((r) => r.json()),
       ])
       setIntel(i)
       setAgentsMeta(a)
@@ -30,10 +32,10 @@ export function AiIntelligencePage() {
     void load()
   }, [load])
 
-  const runAnalyze = async () => {
+  const runAnalyze = async (mode: 'offline' | 'fast' | 'specialist' | 'deep') => {
     setAiBusy(true)
     try {
-      const res = await fetch('/api/ai/analyze', { method: 'POST' }).then((r) => r.json())
+      const res = await analyzeMarket(mode)
       setAiAnalysis(res)
       await load()
     } catch (e) {
@@ -55,7 +57,7 @@ export function AiIntelligencePage() {
   if (tab === 'settings') {
     return (
       <div className="flex h-full flex-col">
-        <div className="flex gap-2 border-b border-[var(--border)] px-3 py-2 text-[11px]">
+        <div className="flex gap-2 border-b border-[var(--border)] px-3 py-2 text-[13px]">
           <button type="button" onClick={() => setTab('workspace')}>
             Workspace
           </button>
@@ -71,33 +73,57 @@ export function AiIntelligencePage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-base font-semibold">AI Intelligence</h1>
+        <h1 className="text-[16px] font-semibold">AI Intelligence</h1>
         <button
           type="button"
           disabled={aiBusy}
-          onClick={() => void runAnalyze()}
-          className="rounded bg-[var(--accent)] px-2 py-1 text-[11px] text-white disabled:opacity-50"
+          onClick={() => void runAnalyze('offline')}
+          className="rounded border border-[var(--border)] px-2 py-1 text-[12px] disabled:opacity-50"
         >
-          {aiBusy ? 'Running…' : 'Run analysis'}
+          Offline
         </button>
-        <button type="button" className="text-[11px] text-[var(--muted)]" onClick={() => setTab('settings')}>
+        <button
+          type="button"
+          disabled={aiBusy}
+          onClick={() => void runAnalyze('fast')}
+          className="rounded bg-[var(--accent)] px-2 py-1 text-[12px] text-white disabled:opacity-50"
+        >
+          {aiBusy ? 'Running…' : 'Fast'}
+        </button>
+        <button
+          type="button"
+          disabled={aiBusy}
+          onClick={() => void runAnalyze('specialist')}
+          className="rounded border border-[var(--border)] px-2 py-1 text-[12px] disabled:opacity-50"
+        >
+          Specialist
+        </button>
+        <button
+          type="button"
+          disabled={aiBusy}
+          onClick={() => void runAnalyze('deep')}
+          className="rounded border border-[var(--border)] px-2 py-1 text-[12px] disabled:opacity-50"
+        >
+          Deep
+        </button>
+        <button type="button" className="text-[12px] text-[var(--muted)]" onClick={() => setTab('settings')}>
           Model settings
         </button>
-        <span className="text-[10px] text-[var(--muted)]">
+        <span className="text-[12px] text-[var(--muted)]">
           {aiStatus?.provider ?? 'ollama'} · {aiStatus?.active_model ?? 'qwen3:4b-instruct'} ·{' '}
           {aiStatus?.connected ? 'connected' : 'unavailable'}
         </span>
       </div>
 
       <section className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-3">
-        <h2 className="mb-1 text-[10px] uppercase text-[var(--muted)]">Unified research state</h2>
+        <h2 className="mb-1 text-[12px] uppercase text-[var(--muted)]">Unified research state</h2>
         <p className="text-sm font-semibold">
           {String(decision?.directional_state ?? '—')} · live eligibility{' '}
           <span className="text-[var(--amber)]">
             {String(decision?.live_options_eligibility ?? 'BLOCKED')}
           </span>
         </p>
-        <p className="text-[11px] text-[var(--muted)]">
+        <p className="text-[13px] text-[var(--muted)]">
           Regime {String(decision?.market_regime ?? '—')} · Agents explain Rust — they do not replace
           it
         </p>
@@ -112,7 +138,7 @@ export function AiIntelligencePage() {
           return (
             <section
               key={role}
-              className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[11px]"
+              className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px]"
             >
               <div className="mb-1 flex justify-between">
                 <h3 className="font-medium capitalize">{role} agent</h3>
@@ -145,8 +171,8 @@ export function AiIntelligencePage() {
         })}
       </div>
 
-      <section className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[11px]">
-        <h2 className="mb-1 text-[10px] uppercase text-[var(--muted)]">Latest relevant news</h2>
+      <section className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px]">
+        <h2 className="mb-1 text-[12px] uppercase text-[var(--muted)]">Latest relevant news</h2>
         {news.length === 0 ? (
           <p className="text-[var(--muted)]">No stored headlines</p>
         ) : (
@@ -158,8 +184,8 @@ export function AiIntelligencePage() {
         )}
       </section>
 
-      <section className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[11px]">
-        <h2 className="mb-1 text-[10px] uppercase text-[var(--muted)]">Upcoming events</h2>
+      <section className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px]">
+        <h2 className="mb-1 text-[12px] uppercase text-[var(--muted)]">Upcoming events</h2>
         {events.length === 0 ? (
           <p className="text-[var(--muted)]">None</p>
         ) : (
@@ -172,7 +198,7 @@ export function AiIntelligencePage() {
       </section>
 
       {aiAnalysis && (
-        <p className="text-[10px] text-[var(--muted)]">
+        <p className="text-[12px] text-[var(--muted)]">
           Latency {String(aiAnalysis.latency_ms ?? '—')} ms · analyzed{' '}
           {String(aiAnalysis.analyzed_at ?? '—')}
         </p>
@@ -180,13 +206,13 @@ export function AiIntelligencePage() {
 
       <button
         type="button"
-        className="text-[10px] text-[var(--accent)]"
+        className="text-[12px] text-[var(--accent)]"
         onClick={() => setShowJson((v) => !v)}
       >
         {showJson ? 'Hide' : 'Show'} developer JSON
       </button>
       {showJson && (
-        <pre className="max-h-64 overflow-auto rounded border border-[var(--border)] bg-[var(--bg)] p-2 text-[10px] text-[var(--muted)]">
+        <pre className="max-h-64 overflow-auto rounded border border-[var(--border)] bg-[var(--bg)] p-2 text-[12px] text-[var(--muted)]">
           {JSON.stringify({ aiAnalysis, intel, agentsMeta }, null, 2)}
         </pre>
       )}

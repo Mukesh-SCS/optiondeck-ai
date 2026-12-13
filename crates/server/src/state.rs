@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use optiondesk_ai_providers::{AgentOrchestrator, SharedAiSettings};
+use optiondesk_companion_engine::SharedCompanion;
 use optiondesk_core::{AppConfig, Timeframe};
 use optiondesk_market_data::{MarketCache, MarketPoller};
 use optiondesk_news_engine::NewsIngestor;
@@ -21,6 +22,7 @@ pub struct AppState {
     pub timeframe: Arc<RwLock<Timeframe>>,
     pub research: SharedResearch,
     pub news: Arc<NewsIngestor>,
+    pub companion: SharedCompanion,
     pub data_dir: PathBuf,
     pub session_token: Arc<String>,
     pub allowed_origins: Arc<Vec<String>>,

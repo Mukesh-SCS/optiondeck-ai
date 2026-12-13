@@ -223,8 +223,16 @@ export function useMarketFeed() {
             msg.type === 'snapshot'
           ) {
             applySnapshot(msg.payload ?? msg, true)
-          } else if (msg.type === 'research.update' || msg.type === 'decision.update') {
+          } else if (
+            msg.type === 'research.update' ||
+            msg.type === 'decision.update' ||
+            msg.type === 'research.event'
+          ) {
             void refreshResearch()
+          } else if (msg.type?.startsWith('companion.')) {
+            window.dispatchEvent(
+              new MessageEvent('optiondesk-ws', { data: JSON.stringify(msg) }),
+            )
           } else if (msg.type === 'signal.lifecycle') {
             const p = msg.payload as Record<string, unknown> | undefined
             const sid = String(p?.signal_id ?? p?.id ?? Date.now())

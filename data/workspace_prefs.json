@@ -1,0 +1,41 @@
+{
+  "alertPrefs": {
+    "ollama": true,
+    "provider": true,
+    "risk": true,
+    "signalConfirmed": true,
+    "signalExpired": true,
+    "signalInvalidated": true
+  },
+  "bottomHeight": 284,
+  "defaultInstrument": "SPY",
+  "density": "comfortable",
+  "drawings": [],
+  "followMarket": true,
+  "fontScale": "md",
+  "marketTimezone": "America/New_York",
+  "overlays": {
+    "bollinger": false,
+    "ema21": true,
+    "ema50": true,
+    "ema9": true,
+    "macd": true,
+    "openingRange": true,
+    "planLevels": true,
+    "rsi": true,
+    "sessionLevels": true,
+    "signals": true,
+    "sma200": false,
+    "volume": true,
+    "vwap": true
+  },
+  "rightWidth": 320,
+  "showMacdPane": true,
+  "showRsiPane": false,
+  "showVolumePane": true,
+  "sidebarCollapsed": false,
+  "startMaximized": false,
+  "startupPage": "terminal",
+  "theme": "dark",
+  "timeframe": "30m"
+}

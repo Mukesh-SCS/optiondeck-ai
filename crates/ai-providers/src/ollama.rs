@@ -12,6 +12,9 @@ use crate::types::{AgentAnalysis, AiConnectionStatus, MarketContextPayload, Mode
 pub struct OllamaProvider {
     client: reqwest::Client,
     base_url: String,
+    num_ctx: u32,
+    num_predict: u32,
+    keep_alive: String,
 }
 
 impl OllamaProvider {
@@ -22,11 +25,25 @@ impl OllamaProvider {
                 .build()
                 .expect("reqwest client"),
             base_url: base_url.into().trim_end_matches('/').to_string(),
+            num_ctx: 4096,
+            num_predict: 512,
+            keep_alive: "5m".into(),
         }
     }
 
     pub fn with_base_url(mut self, url: impl Into<String>) -> Self {
         self.base_url = url.into().trim_end_matches('/').to_string();
+        self
+    }
+
+    pub fn with_inference_defaults(mut self, num_ctx: u32, num_predict: u32) -> Self {
+        self.num_ctx = num_ctx.max(512);
+        self.num_predict = num_predict.max(64);
+        self
+    }
+
+    pub fn with_keep_alive(mut self, keep_alive: impl Into<String>) -> Self {
+        self.keep_alive = keep_alive.into();
         self
     }
 
@@ -162,9 +179,11 @@ impl AiProvider for OllamaProvider {
             "prompt": prompt,
             "stream": false,
             "format": "json",
+            "keep_alive": self.keep_alive,
             "options": {
                 "temperature": temperature,
-                "num_predict": 512
+                "num_predict": self.num_predict,
+                "num_ctx": self.num_ctx
             }
         });
         let started = Instant::now();

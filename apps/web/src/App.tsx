@@ -1,5 +1,5 @@
-import { AiSettingsPanel } from './components/AiSettingsPanel'
 import { TradingChart } from './components/chart/TradingChart'
+import { DashPet } from './components/companion/DashPet'
 import { DecisionWorkspace } from './components/decision/DecisionWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { LeftNav } from './components/layout/LeftNav'
@@ -7,13 +7,16 @@ import { MarketBar } from './components/layout/MarketBar'
 import { RightResizeHandle } from './components/layout/ResizeHandle'
 import { UnavailablePage } from './components/layout/UnavailablePage'
 import { BottomWorkspace } from './components/signals/BottomWorkspace'
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { useMarketFeed } from './hooks/useMarketFeed'
 import { AiIntelligencePage } from './pages/AiIntelligencePage'
 import { MarketNewsPage } from './pages/MarketNewsPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { useMarketStore } from './store/marketStore'
 
 export default function App() {
   useMarketFeed()
+  useKeyboardShortcuts()
   const nav = useMarketStore((s) => s.nav)
   const loading = useMarketStore((s) => s.loading)
   const error = useMarketStore((s) => s.error)
@@ -21,14 +24,14 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="flex h-full flex-col">
+      <div className="relative flex h-full flex-col">
         <MarketBar />
         <div className="flex min-h-0 flex-1">
           <LeftNav />
           <main className="flex min-w-0 flex-1 flex-col">
             {nav === 'terminal' && (
               <>
-                <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-0.5 text-[10px] text-[var(--muted)]">
+                <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-0.5 text-[12px] text-[var(--muted)]">
                   <span>
                     {loading
                       ? 'Loading market data…'
@@ -48,7 +51,7 @@ export default function App() {
                 <BottomWorkspace />
               </>
             )}
-            {nav === 'settings' && <AiSettingsPanel />}
+            {nav === 'settings' && <SettingsPage />}
             {nav === 'ai' && <AiIntelligencePage />}
             {nav === 'news' && <MarketNewsPage />}
             {nav === 'options' && (
@@ -94,6 +97,7 @@ export default function App() {
             </>
           )}
         </div>
+        <DashPet />
       </div>
     </ErrorBoundary>
   )

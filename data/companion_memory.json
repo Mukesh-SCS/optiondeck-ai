@@ -1,0 +1,15 @@
+{
+  "resting_x": 0.82,
+  "resting_y": 0.88,
+  "recent_alert_ids": [
+    "0bdbe6e3-38cf-4e20-8ee9-03de0717fb2d",
+    "ccb44f5e-13b5-4e7a-bc3e-c367a83ff266",
+    "6887885a-07fc-4235-8944-df0c8deb513b",
+    "e5956362-a28f-4e3f-bab8-6150f9e038b6"
+  ],
+  "dismissed_alert_ids": [
+    "ccb44f5e-13b5-4e7a-bc3e-c367a83ff266",
+    "0bdbe6e3-38cf-4e20-8ee9-03de0717fb2d"
+  ],
+  "daily_summaries": []
+}

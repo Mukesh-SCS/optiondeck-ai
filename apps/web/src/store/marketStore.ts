@@ -5,28 +5,24 @@ import type {
   AppAlert,
   DrawingTool,
   MarketSnapshotResponse,
+  NavId,
   OverlayToggles,
   Timeframe,
 } from '../types'
 import {
+  applyAppearance,
   defaultOverlays,
   defaultWorkspace,
   loadWorkspace,
   saveWorkspace,
+  type DensityId,
   type DrawingRecord,
+  type FontScaleId,
+  type ThemeId,
   type WorkspacePrefs,
 } from '../utils/workspaceStorage'
 
-export type NavId =
-  | 'terminal'
-  | 'options'
-  | 'ai'
-  | 'news'
-  | 'positions'
-  | 'timemachine'
-  | 'strategies'
-  | 'journal'
-  | 'settings'
+export type { NavId }
 
 export type BottomTab = 'signals' | 'lifecycle' | 'plans' | 'provider' | 'logs' | 'alerts'
 
@@ -65,6 +61,13 @@ interface MarketState {
   alertPrefs: WorkspacePrefs['alertPrefs']
   alerts: AppAlert[]
   bottomTab: BottomTab
+  startupPage: NavId
+  defaultInstrument: string
+  marketTimezone: string
+  theme: ThemeId
+  density: DensityId
+  fontScale: FontScaleId
+  startMaximized: boolean
   ohlcvHover: {
     time?: number
     open?: number
@@ -106,6 +109,13 @@ interface MarketState {
   addDrawing: (d: DrawingRecord) => void
   removeDrawing: (id: string) => void
   setAlertPrefs: (p: Partial<WorkspacePrefs['alertPrefs']>) => void
+  setStartupPage: (n: NavId) => void
+  setDefaultInstrument: (s: string) => void
+  setMarketTimezone: (s: string) => void
+  setTheme: (t: ThemeId) => void
+  setDensity: (d: DensityId) => void
+  setFontScale: (f: FontScaleId) => void
+  setStartMaximized: (v: boolean) => void
   pushAlert: (a: Omit<AppAlert, 'read'>) => void
   markAlertRead: (id: string) => void
   clearAlerts: () => void
@@ -131,6 +141,13 @@ function workspaceSlice(s: MarketState): WorkspacePrefs {
     followMarket: s.followMarket,
     drawings: s.drawings,
     alertPrefs: s.alertPrefs,
+    startupPage: s.startupPage,
+    defaultInstrument: s.defaultInstrument,
+    marketTimezone: s.marketTimezone,
+    theme: s.theme,
+    density: s.density,
+    fontScale: s.fontScale,
+    startMaximized: s.startMaximized,
   }
 }
 
@@ -155,7 +172,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   aiSettings: null,
   aiAnalysis: null,
   aiBusy: false,
-  nav: 'terminal',
+  nav: saved.startupPage,
   overlays: { ...defaultOverlays, ...saved.overlays },
   showVolumePane: saved.showVolumePane,
   showRsiPane: saved.showRsiPane,
@@ -169,6 +186,13 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   alertPrefs: saved.alertPrefs,
   alerts: [],
   bottomTab: 'signals',
+  startupPage: saved.startupPage,
+  defaultInstrument: saved.defaultInstrument,
+  marketTimezone: saved.marketTimezone,
+  theme: saved.theme,
+  density: saved.density,
+  fontScale: saved.fontScale,
+  startMaximized: saved.startMaximized,
   ohlcvHover: null,
   setTimeframe: (timeframe) => {
     set({ timeframe })
@@ -198,6 +222,37 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   setAiAnalysis: (aiAnalysis) => set({ aiAnalysis }),
   setAiBusy: (aiBusy) => set({ aiBusy }),
   setNav: (nav) => set({ nav }),
+  setStartupPage: (startupPage) => {
+    set({ startupPage })
+    get().persistWorkspace()
+  },
+  setDefaultInstrument: (defaultInstrument) => {
+    set({ defaultInstrument: defaultInstrument.toUpperCase() || 'SPY', symbol: defaultInstrument.toUpperCase() || 'SPY' })
+    get().persistWorkspace()
+  },
+  setMarketTimezone: (marketTimezone) => {
+    set({ marketTimezone })
+    get().persistWorkspace()
+  },
+  setTheme: (theme) => {
+    set({ theme })
+    applyAppearance({ theme, density: get().density, fontScale: get().fontScale })
+    get().persistWorkspace()
+  },
+  setDensity: (density) => {
+    set({ density })
+    applyAppearance({ theme: get().theme, density, fontScale: get().fontScale })
+    get().persistWorkspace()
+  },
+  setFontScale: (fontScale) => {
+    set({ fontScale })
+    applyAppearance({ theme: get().theme, density: get().density, fontScale })
+    get().persistWorkspace()
+  },
+  setStartMaximized: (startMaximized) => {
+    set({ startMaximized })
+    get().persistWorkspace()
+  },
   toggleOverlay: (k) => {
     set((s) => ({ overlays: { ...s.overlays, [k]: !s.overlays[k] } }))
     get().persistWorkspace()
@@ -266,6 +321,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   setOhlcvHover: (ohlcvHover) => set({ ohlcvHover }),
   persistWorkspace: () => saveWorkspace(workspaceSlice(get())),
   hydrateWorkspace: (prefs) => {
+    applyAppearance(prefs)
     set({
       timeframe: prefs.timeframe,
       overlays: { ...defaultOverlays, ...prefs.overlays },
@@ -278,9 +334,19 @@ export const useMarketStore = create<MarketState>((set, get) => ({
       followMarket: prefs.followMarket,
       drawings: prefs.drawings,
       alertPrefs: prefs.alertPrefs,
+      startupPage: prefs.startupPage,
+      defaultInstrument: prefs.defaultInstrument,
+      marketTimezone: prefs.marketTimezone,
+      theme: prefs.theme,
+      density: prefs.density,
+      fontScale: prefs.fontScale,
+      startMaximized: prefs.startMaximized,
+      nav: prefs.startupPage,
+      symbol: prefs.defaultInstrument || 'SPY',
     })
   },
   restoreDefaults: () => {
+    applyAppearance(defaultWorkspace)
     set({
       overlays: { ...defaultOverlays },
       showVolumePane: defaultWorkspace.showVolumePane,
@@ -290,6 +356,13 @@ export const useMarketStore = create<MarketState>((set, get) => ({
       bottomHeight: defaultWorkspace.bottomHeight,
       followMarket: defaultWorkspace.followMarket,
       alertPrefs: { ...defaultWorkspace.alertPrefs },
+      startupPage: defaultWorkspace.startupPage,
+      defaultInstrument: defaultWorkspace.defaultInstrument,
+      marketTimezone: defaultWorkspace.marketTimezone,
+      theme: defaultWorkspace.theme,
+      density: defaultWorkspace.density,
+      fontScale: defaultWorkspace.fontScale,
+      startMaximized: defaultWorkspace.startMaximized,
     })
     get().persistWorkspace()
   },

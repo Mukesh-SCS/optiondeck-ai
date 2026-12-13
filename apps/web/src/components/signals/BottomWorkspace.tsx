@@ -1,6 +1,7 @@
 import { useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useMarketStore, type BottomTab } from '../../store/marketStore'
 import { cn } from '../../utils/cn'
+import { formatDurationSeconds } from '../../utils/format'
 
 const TABS: Array<{ id: BottomTab; label: string }> = [
   { id: 'signals', label: 'Signal history' },
@@ -63,7 +64,7 @@ export function BottomWorkspace() {
 
   return (
     <footer
-      className="relative shrink-0 border-t border-[var(--border)] bg-[#0a1018]"
+      className="relative shrink-0 border-t border-[var(--border)] bg-[var(--bg-panel)]"
       style={{ height }}
     >
       <div
@@ -72,7 +73,7 @@ export function BottomWorkspace() {
         role="separator"
         aria-orientation="horizontal"
       />
-      <div className="flex h-8 items-center gap-1 border-b border-[var(--border)] px-2 text-[11px]">
+      <div className="flex h-8 items-center gap-1 border-b border-[var(--border)] px-2 text-[13px]">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -92,7 +93,7 @@ export function BottomWorkspace() {
           </button>
         ))}
       </div>
-      <div className="h-[calc(100%-2rem)] overflow-auto p-2 text-[11px]">
+      <div className="h-[calc(100%-2rem)] overflow-auto p-2 text-[13px]">
         {tab === 'signals' && (
           <>
             <div className="mb-2 flex flex-wrap gap-2">
@@ -161,7 +162,7 @@ export function BottomWorkspace() {
                         {fmt(row.structural_invalidation ?? row.invalidation)}
                       </td>
                       <td className="p-1">{String(row.data_quality ?? row.data_provenance ?? '—')}</td>
-                      <td className="p-1 font-mono text-[10px]">{id.slice(0, 12)}</td>
+                      <td className="p-1 font-mono text-[12px]">{id.slice(0, 12)}</td>
                     </tr>
                   )
                 })}
@@ -201,7 +202,7 @@ export function BottomWorkspace() {
                     ? (p.hypothetical_targets as number[]).map(fmt).join(', ')
                     : '—'}
                 </div>
-                <div className="text-[10px] text-[var(--muted)]">
+                <div className="text-[12px] text-[var(--muted)]">
                   Trigger {String(p.trigger_timestamp)} · Exp {String(p.plan_expiration)}
                 </div>
               </div>
@@ -219,13 +220,15 @@ export function BottomWorkspace() {
             <div>Health: {snapshot?.provenance?.provider_health ?? '—'}</div>
             <div>Retrieved: {snapshot?.provenance?.retrieved_at ?? '—'}</div>
             <div>Exchange: {String(snapshot?.provenance?.exchange_timestamp ?? '—')}</div>
-            <div>Age: {snapshot?.provenance?.data_age_seconds ?? '—'}s</div>
+            <div>
+              Age: {formatDurationSeconds(snapshot?.provenance?.data_age_seconds)}
+            </div>
             {(snapshot?.provenance?.warnings ?? []).map((w) => (
               <div key={w} className="text-[var(--amber)]">
                 {w}
               </div>
             ))}
-            <p className="mt-2 text-[10px]">
+            <p className="mt-2 text-[12px]">
               Yahoo Finance is unofficial and may be delayed. WebSocket delivery does not imply
               real-time exchange data.
             </p>
@@ -233,7 +236,7 @@ export function BottomWorkspace() {
         )}
 
         {tab === 'logs' && (
-          <div className="space-y-1 font-mono text-[10px] text-[var(--muted)]">
+          <div className="space-y-1 font-mono text-[12px] text-[var(--muted)]">
             <div>WS last: {lastWsMessageAt ?? '—'}</div>
             <div>Candles: {snapshot?.candles?.length ?? 0}</div>
             <div>Error: {error ?? 'none'}</div>
@@ -266,7 +269,7 @@ export function BottomWorkspace() {
                 <span className="text-[var(--amber)]">{a.category}</span>
                 <span className="font-medium">{a.title}</span>
                 <span className="text-[var(--muted)]">{a.detail}</span>
-                <span className="ml-auto text-[10px] text-[var(--muted)]">
+                <span className="ml-auto text-[12px] text-[var(--muted)]">
                   {new Date(a.at).toLocaleTimeString()}
                 </span>
               </button>
