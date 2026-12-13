@@ -249,3 +249,4 @@
 {"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:40:37.486485200+00:00","type":"research.lifecycle_heartbeat"}
 {"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":157237,"session":"Weekend"},"ts":"2026-12-13T16:40:37.591350200+00:00","type":"research.candle_eval"}
 {"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:40:37.591743100+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:41:07.501010600+00:00","type":"research.lifecycle_heartbeat"}

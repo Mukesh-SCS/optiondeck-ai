@@ -134,3 +134,11 @@
 2026-12-13T16:35:38.165201Z  INFO optiondesk_news_engine::provider: news ingested provider="fed_all" items=20 n_new=0
 2026-12-13T16:35:38.551559Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
 2026-12-13T16:35:38.560335Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
+2026-12-13T16:36:37.496307Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T16:37:37.540114Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T16:38:37.504783Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T16:39:37.541158Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T16:40:09.167150Z  INFO optiondesk_ai_providers::agents: running analysis roles=["technical"] mode="fast" provider=gemini run_id=427c925b-1f02-4dce-8492-08ce0fe2b3b2
+2026-12-13T16:40:37.591705Z  INFO optiondesk_server::research: research worker saw provider status healthy=true M5 strategy feed refreshed
+2026-12-13T16:40:38.794194Z  INFO optiondesk_news_engine::provider: news ingested provider="yahoo_spy" items=20 n_new=0
+2026-12-13T16:40:38.800631Z  INFO optiondesk_server: news providers refreshed ok=3 total=3
