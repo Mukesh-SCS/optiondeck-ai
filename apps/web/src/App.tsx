@@ -1,4 +1,4 @@
-import { TradingChart } from './components/chart/TradingChart'
+import { lazy, Suspense } from 'react'
 import { DashPet } from './components/companion/DashPet'
 import { DecisionWorkspace } from './components/decision/DecisionWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -13,6 +13,10 @@ import { AiIntelligencePage } from './pages/AiIntelligencePage'
 import { MarketNewsPage } from './pages/MarketNewsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { useMarketStore } from './store/marketStore'
+
+const TradingChart = lazy(async () => ({
+  default: (await import('./components/chart/TradingChart')).TradingChart,
+}))
 
 export default function App() {
   useMarketFeed()
@@ -45,7 +49,9 @@ export default function App() {
                 </div>
                 <div className="relative min-h-0 flex-1">
                   <ErrorBoundary>
-                    <TradingChart />
+                    <Suspense fallback={<p role="status" className="p-3 text-xs">Loading chart…</p>}>
+                      <TradingChart />
+                    </Suspense>
                   </ErrorBoundary>
                 </div>
                 <BottomWorkspace />
@@ -65,7 +71,7 @@ export default function App() {
               <UnavailablePage
                 title="Positions"
                 milestone="Phase 5"
-                note="Paper trading persistence and position tracking come later. Interface reserved."
+                note="Paper ledger scaffold is available via GET /api/positions (empty, options_quotes_verified=false). Live CALL/PUT contract alerts stay disabled until a verified options feed exists. Interface reserved."
               />
             )}
             {nav === 'timemachine' && (
@@ -97,7 +103,7 @@ export default function App() {
             </>
           )}
         </div>
-        <DashPet />
+        <ErrorBoundary><DashPet /></ErrorBoundary>
       </div>
     </ErrorBoundary>
   )

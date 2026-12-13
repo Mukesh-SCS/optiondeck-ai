@@ -209,7 +209,7 @@ export function PetSettings() {
           type="button"
           className="rounded border border-[var(--border)] px-3 py-1.5 text-[12px]"
           onClick={() =>
-            void resetCompanionPosition().then(() => setMsg('Pet position reset'))
+            void resetCompanionPosition().then(() => { window.dispatchEvent(new Event('dash-reset')); setMsg('Pet position reset') })
           }
         >
           Reset pet position

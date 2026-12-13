@@ -8,10 +8,14 @@ export function AiIntelligencePage() {
   const aiAnalysis = useMarketStore((s) => s.aiAnalysis)
   const aiBusy = useMarketStore((s) => s.aiBusy)
   const aiStatus = useMarketStore((s) => s.aiStatus)
+  const aiRoleProgress = useMarketStore((s) => s.aiRoleProgress)
+  const aiProgressRunId = useMarketStore((s) => s.aiProgressRunId)
   const setAiAnalysis = useMarketStore((s) => s.setAiAnalysis)
   const setAiBusy = useMarketStore((s) => s.setAiBusy)
+  const clearAiProgress = useMarketStore((s) => s.clearAiProgress)
   const [intel, setIntel] = useState<Record<string, unknown> | null>(null)
   const [agentsMeta, setAgentsMeta] = useState<Record<string, unknown> | null>(null)
+  const [running, setRunning] = useState('')
   const [showJson, setShowJson] = useState(false)
   const [tab, setTab] = useState<'workspace' | 'settings'>('workspace')
 
@@ -29,15 +33,18 @@ export function AiIntelligencePage() {
   }, [])
 
   useEffect(() => {
-    void load()
+    const timer = window.setTimeout(load, 0)
+    return () => window.clearTimeout(timer)
   }, [load])
 
   const runAnalyze = async (mode: 'offline' | 'fast' | 'specialist' | 'deep') => {
+    setRunning(mode)
     setAiBusy(true)
+    clearAiProgress()
     try {
       const res = await analyzeMarket(mode)
       setAiAnalysis(res)
-      await load()
+      void load()
     } catch (e) {
       setAiAnalysis({
         ok: false,
@@ -45,6 +52,7 @@ export function AiIntelligencePage() {
         decision: 'BLOCKED',
       })
     } finally {
+      setRunning('')
       setAiBusy(false)
     }
   }
@@ -88,7 +96,7 @@ export function AiIntelligencePage() {
           onClick={() => void runAnalyze('fast')}
           className="rounded bg-[var(--accent)] px-2 py-1 text-[12px] text-white disabled:opacity-50"
         >
-          {aiBusy ? 'Running…' : 'Fast'}
+          Fast
         </button>
         <button
           type="button"
@@ -129,12 +137,38 @@ export function AiIntelligencePage() {
         </p>
       </section>
 
+      {aiBusy && (
+        <p role="status">
+          Running {running || 'market'} analysis…{' '}
+          {aiProgressRunId ? `run ${aiProgressRunId.slice(0, 8)}` : ''} Previous results remain below.
+        </p>
+      )}
+      {!aiBusy && !!aiAnalysis?.error && (
+        <p role="status" className="text-[var(--amber)]">
+          {String(aiAnalysis.error)}
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
-        {(['technical', 'news', 'macro', 'risk', 'supervisor'] as const).map((role) => {
+        {(agents.some((a) => a.agent === 'fast')
+          ? ['fast']
+          : ['technical', 'news', 'macro', 'risk', 'supervisor']
+        ).map((role) => {
           const hit = agents.find((a) => String(a.agent).toLowerCase().includes(role))
           const meta = ((agentsMeta?.roles as Record<string, unknown>[]) ?? []).find(
             (r) => r.id === role,
           )
+          const live = aiRoleProgress[role]
+          const liveStatus = live?.status
+          // Never mark completed solely because a request started.
+          const statusLabel = hit
+            ? String(hit.status ?? 'completed')
+            : liveStatus === 'completed'
+              ? 'running' // wait for result payload
+              : liveStatus
+                ? liveStatus
+                : agents.length
+                  ? 'not run'
+                  : String(meta?.status ?? 'idle')
           return (
             <section
               key={role}
@@ -142,12 +176,11 @@ export function AiIntelligencePage() {
             >
               <div className="mb-1 flex justify-between">
                 <h3 className="font-medium capitalize">{role} agent</h3>
-                <span className="text-[var(--muted)]">
-                  {hit
-                    ? String(hit.status ?? 'completed')
-                    : String(meta?.status ?? 'idle')}
-                </span>
+                <span className="text-[var(--muted)]">{statusLabel}</span>
               </div>
+              {live?.detail && !hit && (
+                <p className="mb-1 text-[11px] text-[var(--muted)]">{live.detail}</p>
+              )}
               {hit ? (
                 <>
                   <p className="text-[var(--text)]">{String(hit.summary ?? '')}</p>
@@ -163,7 +196,11 @@ export function AiIntelligencePage() {
                 </>
               ) : (
                 <p className="text-[var(--muted)]">
-                  No result yet — run analysis (technical runs by default; others event-driven).
+                  {role === 'supervisor'
+                    ? 'Runs after specialists in Deep mode.'
+                    : liveStatus
+                      ? `In flight: ${liveStatus}`
+                      : 'No result. Specialists run when matching evidence is available.'}
                 </p>
               )}
             </section>

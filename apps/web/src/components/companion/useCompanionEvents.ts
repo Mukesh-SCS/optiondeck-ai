@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { fetchCompanionStatus } from '../../lib/api'
 import type { CompanionAlert, CompanionSnapshot } from './types'
 
@@ -24,64 +24,51 @@ export function useCompanionEvents() {
   const [snap, setSnap] = useState<CompanionSnapshot>(defaultSnap)
   const [error, setError] = useState<string | null>(null)
 
-  const refresh = useCallback(async () => {
-    try {
-      const next = await fetchCompanionStatus()
-      setSnap((prev) => ({
-        ...next,
-        resting_x: prev.resting_x,
-        resting_y: prev.resting_y,
-        physical: prev.physical,
-      }))
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+  useEffect(() => {
+    let revision = 0
+    const refresh = async () => {
+      const id = ++revision
+      try {
+        const next = await fetchCompanionStatus()
+        if (id !== revision) return
+        setSnap(next)
+        setError(null)
+      } catch {
+        if (id === revision) setError('Feed unavailable')
+      }
+    }
+    function receive(ev: Event) {
+      if (!(ev instanceof MessageEvent)) return
+      try {
+        const { type, payload } = JSON.parse(String(ev.data))
+        if (!payload) return
+        if (type === 'companion.state.changed') {
+          if (Array.isArray(payload.alerts)) {
+            revision++
+            setError(null)
+          }
+          setSnap(old => ({ ...old, ...payload }))
+        } else if (type === 'companion.alert.created' && payload.alert_id) {
+          revision++
+          const alert = payload as CompanionAlert
+          setSnap(old => ({ ...old, alerts: [alert, ...old.alerts.filter(a => a.alert_id !== alert.alert_id)].slice(0, 32) }))
+        } else if (type === 'companion.alert.acknowledged' || type === 'companion.settings.changed') {
+          void refresh()
+        }
+      } catch { /* Ignore malformed messages. */ }
+    }
+    window.addEventListener('optiondesk-ws', receive)
+    void refresh()
+    const timer = window.setInterval(refresh, 8000)
+    return () => {
+      revision++
+      window.removeEventListener('optiondesk-ws', receive)
+      window.clearInterval(timer)
     }
   }, [])
 
-  useEffect(() => {
-    void refresh()
-    const id = window.setInterval(() => void refresh(), 8000)
-    return () => window.clearInterval(id)
-  }, [refresh])
-
-  useEffect(() => {
-    const onMsg = (ev: MessageEvent) => {
-      try {
-        const data = JSON.parse(String(ev.data)) as { type?: string; payload?: unknown }
-        if (!data.type?.startsWith('companion.')) return
-        if (data.type === 'companion.state.changed' && data.payload) {
-          const p = data.payload as Partial<CompanionSnapshot>
-          // Preserve local roam/drag position and locomotion; sync intel/alerts from server.
-          setSnap((prev) => ({
-            ...prev,
-            ...p,
-            resting_x: prev.resting_x,
-            resting_y: prev.resting_y,
-            physical: prev.physical,
-            alerts: (p.alerts as CompanionAlert[]) ?? prev.alerts,
-          }))
-        }
-        if (data.type === 'companion.alert.created') {
-          void refresh()
-        }
-      } catch {
-        /* ignore non-json */
-      }
-    }
-    // Reuse the existing market WS by listening at window level if feed posts custom events later.
-    window.addEventListener('optiondesk-ws', onMsg as EventListener)
-    return () => window.removeEventListener('optiondesk-ws', onMsg as EventListener)
-  }, [refresh])
-
-  const ackLocal = (alertId: string) => {
-    setSnap((prev) => ({
-      ...prev,
-      alerts: prev.alerts.map((a) =>
-        a.alert_id === alertId ? { ...a, acknowledged: true } : a,
-      ),
-    }))
-  }
-
-  return { snap, error, refresh, ackLocal, setSnap }
+  const ackLocal = (id: string) => setSnap(old => ({
+    ...old, alerts: old.alerts.map(a => a.alert_id === id ? { ...a, acknowledged: true } : a),
+  }))
+  return { snap, error, ackLocal }
 }

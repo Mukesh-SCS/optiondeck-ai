@@ -24,7 +24,7 @@ const emptyForm = (): AiSettings => ({
   analysis_budget_seconds: 90,
   context_window: 4096,
   max_output_tokens: 2048,
-  max_concurrent_requests: 1,
+  max_concurrent_requests: 2,
   automatic_analysis: false,
   cache_ttl_seconds: 120,
   analysis_mode: 'fast',
@@ -325,6 +325,14 @@ export function AiSettingsPanel() {
             value={form.temperature}
             onChange={(e) => update('temperature', Number(e.target.value))}
           />
+        </label>
+        <label className="block text-[12px]">
+          Concurrent requests (restart backend after saving)
+          <select className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--bg)] p-2"
+            value={form.max_concurrent_requests}
+            onChange={e => update('max_concurrent_requests', Number(e.target.value))}>
+            {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
         </label>
         <label className="block text-[12px]">
           Per-request timeout (s)

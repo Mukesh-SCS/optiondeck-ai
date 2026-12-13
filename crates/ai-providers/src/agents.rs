@@ -4,12 +4,15 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use parking_lot::Mutex;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{broadcast, OwnedSemaphorePermit, Semaphore};
 use tracing::{info, warn};
+use uuid::Uuid;
 
 use crate::registry::ProviderRegistry;
 use crate::settings::{AnalysisMode, SharedAiSettings};
-use crate::types::{AgentAnalysis, AgentTriggerFlags, AnalysisBundle, MarketContextPayload};
+use crate::types::{
+    AgentAnalysis, AgentProgressEvent, AgentTriggerFlags, AnalysisBundle, MarketContextPayload,
+};
 use crate::Result;
 
 struct CacheEntry {
@@ -26,11 +29,13 @@ pub struct AgentOrchestrator {
     in_flight: Mutex<HashMap<String, Instant>>,
     /// Circuit breaker: consecutive provider failures.
     consecutive_failures: Mutex<u32>,
+    progress_tx: broadcast::Sender<AgentProgressEvent>,
 }
 
 impl AgentOrchestrator {
     pub fn new(registry: Arc<ProviderRegistry>, settings: SharedAiSettings) -> Self {
         let max = settings.get().max_concurrent_requests.max(1);
+        let (progress_tx, _) = broadcast::channel(128);
         Self {
             registry,
             settings,
@@ -38,7 +43,22 @@ impl AgentOrchestrator {
             cache: Mutex::new(HashMap::new()),
             in_flight: Mutex::new(HashMap::new()),
             consecutive_failures: Mutex::new(0),
+            progress_tx,
         }
+    }
+
+    pub fn subscribe_progress(&self) -> broadcast::Receiver<AgentProgressEvent> {
+        self.progress_tx.subscribe()
+    }
+
+    fn emit_progress(&self, run_id: &str, role: &str, status: &str, detail: Option<String>) {
+        let _ = self.progress_tx.send(AgentProgressEvent {
+            run_id: run_id.to_string(),
+            role: role.to_string(),
+            status: status.to_string(),
+            detail,
+            at: Utc::now(),
+        });
     }
 
     pub fn settings(&self) -> &SharedAiSettings {
@@ -212,6 +232,8 @@ impl AgentOrchestrator {
         let cfg = self.settings.get();
         let mode = mode_override.unwrap_or_else(|| AnalysisMode::parse(&cfg.analysis_mode));
 
+        let run_id = Uuid::new_v4().to_string();
+
         if !cfg.enabled && mode != AnalysisMode::Offline {
             return AnalysisBundle {
                 ok: false,
@@ -222,6 +244,7 @@ impl AgentOrchestrator {
                 agents: vec![],
                 decision: "BLOCKED".into(),
                 error: Some("AI disabled in settings".into()),
+                run_id: Some(run_id),
             };
         }
 
@@ -242,11 +265,15 @@ impl AgentOrchestrator {
                     "Gemini cloud analysis is opt-in. Enable cloud_opt_in in Settings before sending market evidence."
                         .into(),
                 ),
+                run_id: Some(run_id),
             };
         }
 
         if mode == AnalysisMode::Offline || cfg.provider.eq_ignore_ascii_case("offline") {
             let started = Instant::now();
+            for role in ["technical", "news", "macro", "risk", "supervisor"] {
+                self.emit_progress(&run_id, role, "completed", Some("offline deterministic".into()));
+            }
             let agents = vec![
                 Self::deterministic_agent("technical", &context),
                 Self::deterministic_agent("news", &context),
@@ -263,6 +290,7 @@ impl AgentOrchestrator {
                 agents,
                 decision: "BLOCKED".into(),
                 error: Some("offline deterministic analysis (not generative AI)".into()),
+                run_id: Some(run_id),
             };
         }
 
@@ -365,9 +393,8 @@ impl AgentOrchestrator {
 
         {
             let mut flight = self.in_flight.lock();
-            if let Some(started) = flight.get(&cache_key) {
-                if started.elapsed() < Duration::from_secs(cfg.timeout_seconds.max(30)) {
-                    return AnalysisBundle {
+            if flight.contains_key(&cache_key) {
+                return AnalysisBundle {
                         ok: false,
                         model: active_model,
                         provider: cfg.provider.clone(),
@@ -379,28 +406,20 @@ impl AgentOrchestrator {
                             "single-flight: identical analysis already in progress — obsolete duplicate rejected"
                                 .into(),
                         ),
+                        run_id: Some(run_id),
                     };
-                }
             }
             flight.insert(cache_key.clone(), Instant::now());
         }
 
-        let _permit = match self.acquire().await {
-            Ok(p) => p,
-            Err(_) => {
-                self.in_flight.lock().remove(&cache_key);
-                return AnalysisBundle {
-                    ok: false,
-                    model: active_model,
-                    provider: cfg.provider,
-                    latency_ms: 0,
-                    analyzed_at: Utc::now(),
-                    agents: vec![],
-                    decision: "BLOCKED".into(),
-                    error: Some("concurrency limit".into()),
-                };
+        // Cancellation (including a disconnected HTTP client) releases the key.
+        struct Flight<'a>(&'a Mutex<HashMap<String, Instant>>, String);
+        impl Drop for Flight<'_> {
+            fn drop(&mut self) {
+                self.0.lock().remove(&self.1);
             }
-        };
+        }
+        let _flight = Flight(&self.in_flight, cache_key.clone());
 
         // Refresh provider clients from latest settings before inference.
         if cfg.provider.eq_ignore_ascii_case("ollama") {
@@ -410,144 +429,154 @@ impl AgentOrchestrator {
         }
 
         let provider = self.registry.active();
-        let request_started_at = Instant::now();
         let started = Instant::now();
+        let deadline =
+            tokio::time::Instant::now() + Duration::from_secs(cfg.analysis_budget_seconds.max(1));
         let mut agents = Vec::new();
         let mut last_err = None;
-        let mut circuit_open = *self.consecutive_failures.lock() >= 3;
-        let global_budget =
-            Duration::from_secs(cfg.analysis_budget_seconds.max(cfg.timeout_seconds));
+        // Stop queued calls on provider failure. A new run can probe for recovery.
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let circuit = AtomicBool::new(false);
+        info!(?roles, mode = mode.as_str(), provider = %provider.name(), run_id = %run_id, "running analysis");
 
-        info!(
-            ?roles,
-            mode = mode.as_str(),
-            model = %active_model,
-            provider = %provider.name(),
-            "running analysis"
-        );
-
-        for agent in &roles {
-            let agent = *agent;
-            if circuit_open {
-                let mut det = Self::deterministic_agent(agent, &context);
-                det.status = "skipped_circuit_open".into();
-                agents.push(det);
-                continue;
-            }
-            if request_started_at.elapsed() > global_budget {
-                warn!(agent, "skipping agent — global analysis budget exceeded");
-                let mut det = Self::deterministic_agent(agent, &context);
-                det.status = "skipped_budget".into();
-                agents.push(det);
-                continue;
-            }
-
-            let mut role_ctx = context.clone();
-            if mode == AnalysisMode::Fast {
-                role_ctx.system_instructions = "You are OptionDesk fast analyst. Combine technical, news, macro and risk evidence into one JSON analysis. Use only supplied evidence. Never invent quotes, news, or probabilities. Live options recommendations stay BLOCKED.".into();
+        for role in &roles {
+            let label = if mode == AnalysisMode::Fast {
+                "fast"
             } else {
-                role_ctx.system_instructions = format!(
-                    "You are the OptionDesk {agent} agent. Use only supplied evidence. Never invent quotes, news, or probabilities. Live options recommendations stay BLOCKED."
-                );
-            }
-
-            let per_timeout = cfg.timeout_seconds.min(
-                global_budget
-                    .saturating_sub(request_started_at.elapsed())
-                    .as_secs()
-                    .max(5),
-            );
-
-            match provider
-                .analyze_agent(
-                    if mode == AnalysisMode::Fast {
-                        "technical"
-                    } else {
-                        agent
-                    },
-                    &active_model,
-                    &role_ctx,
-                    cfg.temperature,
-                    per_timeout,
-                )
-                .await
-            {
-                Ok((mut analysis, latency)) => {
-                    *self.consecutive_failures.lock() = 0;
-                    analysis.status =
-                        if analysis.status.is_empty() || analysis.status == "completed" {
-                            format!("completed:{latency}ms")
-                        } else {
-                            analysis.status
-                        };
-                    if mode == AnalysisMode::Fast {
-                        analysis.agent = "fast".into();
-                    }
-                    agents.push(analysis);
-                }
-                Err(e) => {
-                    warn!(agent, error = %e, "agent analysis failed");
-                    last_err = Some(e.to_string());
-                    let mut fails = self.consecutive_failures.lock();
-                    *fails = fails.saturating_add(1);
-                    // Trip circuit on timeout / auth / rate-limit — do not burn remaining budget.
-                    let trip = e.to_string().contains("timeout")
-                        || e.to_string().contains("authentication")
-                        || e.to_string().contains("quota")
-                        || e.to_string().contains("rate limit")
-                        || *fails >= 2;
-                    if trip {
-                        circuit_open = true;
-                        warn!(failures = *fails, "AI provider circuit opened");
-                    }
-                    agents.push(Self::deterministic_agent(agent, &context));
-                }
-            }
+                *role
+            };
+            self.emit_progress(&run_id, label, "queued", None);
+        }
+        if run_supervisor {
+            self.emit_progress(&run_id, "supervisor", "queued", None);
         }
 
-        if run_supervisor && !circuit_open && request_started_at.elapsed() <= global_budget {
-            let mut sup_ctx = context.clone();
-            let specialist_summaries: Vec<String> = agents
-                .iter()
-                .map(|a| format!("{}: {}", a.agent, a.summary))
-                .collect();
-            sup_ctx.technical_evidence = specialist_summaries;
-            let per_timeout = cfg.timeout_seconds.min(
-                global_budget
-                    .saturating_sub(request_started_at.elapsed())
-                    .as_secs()
-                    .max(5),
-            );
-            match provider
-                .analyze_agent(
-                    "supervisor",
-                    &active_model,
-                    &sup_ctx,
-                    cfg.temperature,
-                    per_timeout,
-                )
-                .await
-            {
-                Ok((analysis, _)) => {
-                    *self.consecutive_failures.lock() = 0;
-                    agents.push(analysis);
-                }
-                Err(e) => {
-                    warn!(error = %e, "supervisor failed — deterministic fallback");
-                    last_err = Some(e.to_string());
-                    *self.consecutive_failures.lock() =
-                        self.consecutive_failures.lock().saturating_add(1);
-                    agents.push(Self::deterministic_agent("supervisor", &context));
-                }
-            }
-        } else if run_supervisor {
-            let mut det = Self::deterministic_agent("supervisor", &context);
-            det.status = if circuit_open {
-                "skipped_circuit_open".into()
+        let run = async |agent: &str, mut ctx: MarketContextPayload| {
+            let progress_role = if mode == AnalysisMode::Fast {
+                "fast"
             } else {
-                "skipped_budget".into()
+                agent
             };
-            agents.push(det);
+            let fallback = |status: &str, error: Option<String>| {
+                let mut result = Self::deterministic_agent(agent, &context);
+                result.status = status.into();
+                (result, error)
+            };
+            self.emit_progress(&run_id, progress_role, "queued", Some("waiting for permit".into()));
+            let task = async {
+                let Ok(_permit) = self.acquire().await else {
+                    self.emit_progress(
+                        &run_id,
+                        progress_role,
+                        "skipped",
+                        Some("Concurrency gate closed".into()),
+                    );
+                    return fallback("failed", Some("Concurrency gate closed".into()));
+                };
+                if circuit.load(Ordering::Relaxed) {
+                    self.emit_progress(
+                        &run_id,
+                        progress_role,
+                        "skipped",
+                        Some("circuit open".into()),
+                    );
+                    return fallback("skipped_circuit_open", None);
+                }
+                self.emit_progress(&run_id, progress_role, "running", None);
+                let role = if mode == AnalysisMode::Fast {
+                    "combined technical, news, macro and risk"
+                } else {
+                    agent
+                };
+                ctx.system_instructions = format!("You are the OptionDesk {role} analyst. Use only supplied evidence. Never invent quotes, news, or probabilities. Live options recommendations stay BLOCKED.");
+                let seconds = cfg.timeout_seconds.max(1);
+                let call =
+                    provider.analyze_agent(agent, &active_model, &ctx, cfg.temperature, seconds);
+                let error = match tokio::time::timeout(Duration::from_secs(seconds), call).await {
+                    Ok(Ok((mut result, latency))) => {
+                        *self.consecutive_failures.lock() = 0;
+                        result.agent = if mode == AnalysisMode::Fast {
+                            "fast"
+                        } else {
+                            agent
+                        }
+                        .into();
+                        if result.status.is_empty() || result.status == "completed" {
+                            result.status = format!("completed:{latency}ms");
+                        }
+                        self.emit_progress(
+                            &run_id,
+                            progress_role,
+                            "completed",
+                            Some(format!("{latency}ms")),
+                        );
+                        return (result, None);
+                    }
+                    Ok(Err(e)) => e.to_string(),
+                    Err(_) => {
+                        self.emit_progress(
+                            &run_id,
+                            progress_role,
+                            "timed_out",
+                            Some("provider timeout".into()),
+                        );
+                        "provider timeout".into()
+                    }
+                };
+                let mut fails = self.consecutive_failures.lock();
+                *fails = fails.saturating_add(1);
+                let msg = error.to_lowercase();
+                if *fails >= 2
+                    || ["authentication", "quota", "rate limit", "429", "401"]
+                        .iter()
+                        .any(|s| msg.contains(s))
+                {
+                    circuit.store(true, Ordering::Relaxed);
+                }
+                warn!(agent, "agent failed, using deterministic fallback");
+                self.emit_progress(
+                    &run_id,
+                    progress_role,
+                    "fallback",
+                    Some(error.clone()),
+                );
+                fallback("deterministic_fallback", Some(error))
+            };
+            let expired = || {
+                self.emit_progress(
+                    &run_id,
+                    progress_role,
+                    "timed_out",
+                    Some("Analysis deadline reached".into()),
+                );
+                fallback("skipped_budget", Some("Analysis deadline reached".into()))
+            };
+            if tokio::time::Instant::now() >= deadline {
+                return expired();
+            }
+            tokio::time::timeout_at(deadline, task)
+                .await
+                .unwrap_or_else(|_| expired())
+        };
+        // Four independent roles. join! preserves request order without detached tasks.
+        let specialist = async |i: usize| {
+            let agent = roles.get(i)?;
+            Some(run(agent, context.clone()).await)
+        };
+        let (a, b, c, d) = tokio::join!(specialist(0), specialist(1), specialist(2), specialist(3));
+        for (analysis, error) in [a, b, c, d].into_iter().flatten() {
+            agents.push(analysis);
+            last_err = error.or(last_err);
+        }
+        if run_supervisor {
+            let mut ctx = context.clone();
+            ctx.technical_evidence = agents
+                .iter()
+                .map(|a| format!("{} [{}]: {}", a.agent, a.status, a.summary))
+                .collect();
+            let (analysis, error) = run("supervisor", ctx).await;
+            agents.push(analysis);
+            last_err = error.or(last_err);
         }
 
         let generative_ok = agents.iter().any(Self::is_generative_success);
@@ -558,6 +587,7 @@ impl AgentOrchestrator {
             latency_ms: started.elapsed().as_millis() as u64,
             analyzed_at: Utc::now(),
             agents,
+            run_id: Some(run_id),
             decision: "BLOCKED".into(),
             error: if generative_ok {
                 None
@@ -568,10 +598,8 @@ impl AgentOrchestrator {
             },
         };
 
-        self.in_flight.lock().remove(&cache_key);
-
         // Never cache failed / timeout / fallback-only results as successful AI analysis.
-        if bundle.ok {
+        if bundle.ok && bundle.agents.iter().all(Self::is_generative_success) {
             self.cache.lock().insert(
                 cache_key,
                 CacheEntry {

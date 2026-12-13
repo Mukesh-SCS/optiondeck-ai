@@ -125,6 +125,7 @@ function mergePrefs(parsed: Partial<WorkspacePrefs>): WorkspacePrefs {
 
 /** Apply theme / density / font CSS variables on documentElement. */
 export function applyAppearance(prefs: Pick<WorkspacePrefs, 'theme' | 'density' | 'fontScale'>) {
+  if (typeof document === "undefined") return
   const root = document.documentElement
   root.dataset.theme = prefs.theme
   root.dataset.density = prefs.density

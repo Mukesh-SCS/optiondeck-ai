@@ -25,4 +25,4 @@ pub use registry::{OfflineProvider, ProviderRegistry};
 pub use secrets::{GeminiKeyStatus, SecretStore};
 pub use settings::{AiRuntimeSettings, AnalysisMode, SharedAiSettings};
 pub use stubs::OpenAiProvider;
-pub use types::*;
+pub use types::{AgentProgressEvent, *};

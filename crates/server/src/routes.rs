@@ -1147,6 +1147,7 @@ pub async fn news_status(State(_state): State<AppState>) -> Json<serde_json::Val
 
 pub async fn news_refresh(State(state): State<AppState>) -> Json<serde_json::Value> {
     let health = state.news.refresh_all().await;
+    crate::companion::publish_news(&state.companion, &state.news);
     Json(json!({
         "ok": true,
         "providers": health,
@@ -1210,7 +1211,8 @@ pub async fn intelligence_current(State(state): State<AppState>) -> Json<serde_j
 }
 
 pub async fn positions() -> Json<serde_json::Value> {
-    unimplemented_endpoint("/api/positions").await
+    // Scaffold only — never claims verified options quotes.
+    Json(serde_json::to_value(crate::paper::PaperPositionsResponse::default()).unwrap_or(json!({})))
 }
 
 pub async fn journal() -> Json<serde_json::Value> {
@@ -1246,6 +1248,7 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
     let mut market_rx = state.poller.subscribe();
     let mut research_rx = state.research.subscribe();
     let mut companion_rx = state.companion.subscribe();
+    let mut ai_progress_rx = state.ai.subscribe_progress();
 
     let symbol = state.symbol.read().clone();
     // Per-connection chart TF — independent of other browser clients.
@@ -1402,6 +1405,23 @@ async fn handle_ws(socket: WebSocket, state: AppState) {
                         Err(RecvError::Closed) => break,
                     }
                 }
+                result = ai_progress_rx.recv() => {
+                    match result {
+                        Ok(ev) => {
+                            let payload = json!({
+                                "type": "ai.agent.progress",
+                                "payload": ev,
+                            });
+                            if let Ok(msg) = serde_json::to_string(&payload) {
+                                if sender.send(Message::Text(msg.into())).await.is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        Err(RecvError::Lagged(_)) => continue,
+                        Err(RecvError::Closed) => break,
+                    }
+                }
             }
         }
     });
@@ -1461,6 +1481,9 @@ pub async fn companion_settings_put(
 #[derive(Debug, Deserialize)]
 pub struct CompanionChatRequest {
     pub message: String,
+    /// When true, attempt Level-2 explanation via configured provider using immutable evidence only.
+    #[serde(default)]
+    pub explain: bool,
 }
 
 pub async fn companion_chat(
@@ -1469,26 +1492,98 @@ pub async fn companion_chat(
 ) -> Json<Value> {
     let snap = state.companion.snapshot();
     let snap_v = serde_json::to_value(&snap).unwrap_or(json!({}));
-    let reply = optiondesk_companion_engine::CompanionMonitor::deterministic_chat(
+    let research = research_snapshot(&state);
+    let evidence = json!({
+        "companion": snap_v,
+        "decision": research.as_ref().map(|o| &o.decision),
+        "eligibility": research.as_ref().map(|o| &o.eligibility),
+        "selected_signal_id": research.as_ref().and_then(|o| o.decision.selected_signal_id.clone()),
+        "plans": research.as_ref().map(|o| &o.plans),
+        "note": "Immutable evidence snapshot. Do not invent prices, contracts, or win probabilities. Never change risk decisions.",
+    });
+    let level1 = optiondesk_companion_engine::CompanionMonitor::deterministic_chat(
         &snap_v,
         &body.message,
     );
+
+    let mut level = 1u8;
+    let mut reply = level1.clone();
+    let mut fallback_reason: Option<String> = None;
+
+    if body.explain {
+        let cfg = state.ai_settings.get();
+        let cloud_ok = !cfg.provider.eq_ignore_ascii_case("gemini") || cfg.cloud_opt_in;
+        if !cfg.enabled {
+            fallback_reason = Some("AI disabled — Level-1 only".into());
+        } else if !cloud_ok {
+            fallback_reason = Some("Gemini cloud opt-in required — Level-1 only".into());
+        } else {
+            let provider = state.ai.provider();
+            let model = if cfg.provider.eq_ignore_ascii_case("gemini") {
+                cfg.gemini_model.clone()
+            } else {
+                cfg.model.clone()
+            };
+            let system = "You are Dash, OptionDesk companion. Explain ONLY the supplied JSON evidence. Cite signal IDs, data_quality, conflicting evidence and missing requirements. Never invent prices, option premiums, or probabilities. Never override risk blocks. Reply as plain text under 120 words.";
+            let user = format!(
+                "User question: {}\n\nEvidence snapshot:\n{}\n\nLevel-1 answer (must remain consistent):\n{}",
+                body.message,
+                evidence,
+                level1
+            );
+            match provider
+                .generate_json(&model, system, &user, 0.1, cfg.timeout_seconds.max(10))
+                .await
+            {
+                Ok((value, _)) => {
+                    if let Some(text) = value
+                        .get("reply")
+                        .or_else(|| value.get("summary"))
+                        .or_else(|| value.get("explanation"))
+                        .and_then(|v| v.as_str())
+                    {
+                        level = 2;
+                        reply = text.to_string();
+                    } else if let Some(text) = value.as_str() {
+                        level = 2;
+                        reply = text.to_string();
+                    } else {
+                        // Some providers return free-form text inside a single field.
+                        reply = format!(
+                            "{level1}\n\n(Level-2 provider returned unstructured JSON; kept Level-1.)"
+                        );
+                        fallback_reason = Some("unstructured provider JSON".into());
+                    }
+                }
+                Err(e) => {
+                    fallback_reason = Some(format!("provider unavailable: {e}"));
+                }
+            }
+        }
+    }
+
     state.companion.publish(
         optiondesk_companion_engine::CompanionEventKind::MessageCreated,
-        json!({ "role": "dash", "text": reply }),
+        json!({ "role": "dash", "text": reply, "level": level }),
     );
     Json(json!({
         "ok": true,
-        "level": 1,
+        "level": level,
         "reply": reply,
+        "level1": level1,
+        "fallback_reason": fallback_reason,
         "market_intel": snap.market_intel,
         "signal_id": snap.last_signal_id,
         "data_quality": snap.data_quality,
+        "evidence_refs": {
+            "selected_signal_id": research.as_ref().and_then(|o| o.decision.selected_signal_id.clone()),
+            "live_options_ok": research.as_ref().map(|o| o.eligibility.live_options_ok),
+        },
     }))
 }
 
 pub async fn companion_analyze(State(state): State<AppState>) -> Json<Value> {
-    // Phase 1: Level-1 only — no LLM storm. Explicit analyze refreshes bubble from snapshot.
+    // Explicit analyze stays Level-1 by default; specialist AI uses /api/ai/analyze.
     let snap = state.companion.snapshot();
     state.companion.publish(
         optiondesk_companion_engine::CompanionEventKind::AnalysisCompleted,

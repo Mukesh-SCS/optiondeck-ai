@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api'
 import { useCallback, useEffect, useState } from 'react'
 
 interface NewsItem {
@@ -50,8 +51,8 @@ export function MarketNewsPage() {
     setLoading(true)
     try {
       const [n, e] = await Promise.all([
-        fetch('/api/news?min_score=0.1&limit=80').then((r) => r.json()),
-        fetch('/api/economic-calendar/upcoming').then((r) => r.json()),
+        apiFetch('/api/news?min_score=0.1&limit=80').then((r) => r.json()),
+        apiFetch('/api/economic-calendar/upcoming').then((r) => r.json()),
       ])
       setItems((n.items as NewsItem[]) ?? [])
       setEvents((e.events as EconEvent[]) ?? [])
@@ -65,14 +66,18 @@ export function MarketNewsPage() {
   }, [])
 
   useEffect(() => {
-    void load()
+    const timer = window.setTimeout(load, 0)
+    return () => window.clearTimeout(timer)
   }, [load])
 
   const refresh = async () => {
     setRefreshing(true)
     try {
-      await fetch('/api/news/refresh', { method: 'POST' })
+      const res = await apiFetch('/api/news/refresh', { method: 'POST', signal: AbortSignal.timeout(60000) })
+      if (!res.ok) throw new Error('News refresh failed')
       await load()
+    } catch {
+      setError('Could not refresh news. Showing previously loaded headlines.')
     } finally {
       setRefreshing(false)
     }

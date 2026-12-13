@@ -52,6 +52,9 @@ export interface CompanionAlert {
   category: string
   acknowledged: boolean
   explanation: string
+  /** ISO timestamp when the research plan expires, if known. */
+  plan_expires_at?: string | null
+  source_url?: string | null
 }
 
 export interface CompanionSnapshot {

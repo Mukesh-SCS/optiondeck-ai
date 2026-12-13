@@ -31,6 +31,10 @@ pub struct CompanionAlert {
     pub acknowledged: bool,
     /// Level-1 deterministic narration (never invented prices).
     pub explanation: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_expires_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
 }
 
 impl CompanionAlert {
@@ -71,7 +75,19 @@ impl CompanionAlert {
             category: category.to_string(),
             acknowledged: false,
             explanation,
+            plan_expires_at: None,
+            source_url: None,
         }
+    }
+
+    pub fn with_plan_expires_at(mut self, at: Option<DateTime<Utc>>) -> Self {
+        self.plan_expires_at = at;
+        self
+    }
+
+    pub fn with_source_url(mut self, url: Option<String>) -> Self {
+        self.source_url = url.filter(|u| u.starts_with("https://"));
+        self
     }
 }
 
@@ -83,12 +99,22 @@ pub struct AlertStore {
 
 impl AlertStore {
     pub fn try_insert(&mut self, alert: CompanionAlert, cooldown_secs: u64) -> bool {
+        if self.items.iter().any(|old| {
+            old.dedupe_key == alert.dedupe_key
+                && (alert.category == "news"
+                    || (alert.signal_id.is_some() && old.body == alert.body)
+                    || (!old.acknowledged && old.body == alert.body))
+        }) {
+            return false;
+        }
         if let Some(prev) = self.last_by_dedupe.get(&alert.dedupe_key) {
             let age = (Utc::now() - *prev).num_seconds().max(0) as u64;
             if age < cooldown_secs {
                 return false;
             }
         }
+        self.last_by_dedupe
+            .retain(|_, time| (Utc::now() - *time).num_seconds() < 1800.max(cooldown_secs as i64));
         self.last_by_dedupe
             .insert(alert.dedupe_key.clone(), alert.emitted_at);
         self.items.push(alert);

@@ -14,26 +14,29 @@ import { useMarketStore } from '../store/marketStore'
 import { wsUrl } from '../lib/session'
 import type { MarketSnapshotResponse, Timeframe } from '../types'
 
+let refreshing = false
+let queued = false
+
 async function refreshResearch() {
+  if (refreshing) { queued = true; return }
+  refreshing = true
   const store = useMarketStore.getState()
   try {
-    const [d, sk, tp, rs, mtf, hist] = await Promise.all([
-      fetchDecision(),
-      fetchSkillsStatus(),
-      fetchTradePlans(),
-      fetchRiskStatus(),
-      fetchMtf(),
-      fetchSignalHistory(),
+    await Promise.allSettled([
+      fetchDecision().then(store.setDecision),
+      fetchSkillsStatus().then(store.setSkills),
+      fetchTradePlans().then(store.setPlans),
+      fetchRiskStatus().then(store.setRisk),
+      fetchMtf().then(store.setMtf),
+      fetchSignalHistory().then(hist =>
+        store.setSignalHistory((hist.signals as Record<string, unknown>[] | undefined) ?? [])),
     ])
-    store.setDecision(d)
-    store.setSkills(sk)
-    store.setPlans(tp)
-    store.setRisk(rs)
-    store.setMtf(mtf)
-    const rows = (hist.signals as Record<string, unknown>[] | undefined) ?? []
-    store.setSignalHistory(rows)
-  } catch {
-    /* keep prior research panels */
+  } finally {
+    refreshing = false
+    if (queued) {
+      queued = false
+      void refreshResearch()
+    }
   }
 }
 
@@ -233,6 +236,25 @@ export function useMarketFeed() {
             window.dispatchEvent(
               new MessageEvent('optiondesk-ws', { data: JSON.stringify(msg) }),
             )
+          } else if (msg.type === 'ai.agent.progress') {
+            const p = msg.payload as
+              | {
+                  run_id?: string
+                  role?: string
+                  status?: string
+                  detail?: string | null
+                  at?: string
+                }
+              | undefined
+            if (p?.run_id && p.role && p.status) {
+              useMarketStore.getState().applyAiProgress({
+                run_id: p.run_id,
+                role: p.role,
+                status: p.status,
+                detail: p.detail,
+                at: p.at,
+              })
+            }
           } else if (msg.type === 'signal.lifecycle') {
             const p = msg.payload as Record<string, unknown> | undefined
             const sid = String(p?.signal_id ?? p?.id ?? Date.now())

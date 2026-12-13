@@ -192,7 +192,7 @@ impl ResearchEngine {
             clocks,
         );
         *self.last_candle_eval_at.lock() = Some(Utc::now());
-        self.publish_from_output(&out);
+        self.publish_from_output(&out, data_state, session);
         Some(out)
     }
 
@@ -219,7 +219,7 @@ impl ResearchEngine {
             clocks,
         );
         *self.last_lifecycle_heartbeat_at.lock() = Some(Utc::now());
-        self.publish_from_output(&out);
+        self.publish_from_output(&out, data_state, session);
         out
     }
 
@@ -240,7 +240,54 @@ impl ResearchEngine {
         let _ = self.tx.send(ev);
     }
 
-    pub fn publish_from_output(&self, out: &PipelineOutput) {
+    fn publish_from_output(
+        &self,
+        out: &PipelineOutput,
+        quality: DataState,
+        session: MarketSession,
+    ) {
+        let d = &out.decision;
+        let plan = d.trade_plan.as_ref().filter(|p| {
+            Some(&p.signal_id) == d.selected_signal_id.as_ref()
+                && p.plan_expiration > d.evaluated_at
+                && p.trigger_timestamp <= d.evaluated_at
+                && p.reference_entry_price.is_finite()
+                && p.reference_entry_price > 0.0
+                && p.structural_invalidation.is_finite()
+                && p.structural_invalidation > 0.0
+                && matches!(
+                    (d.directional_state, p.direction),
+                    (
+                        optiondesk_skill_engine::DirectionalState::WatchCall,
+                        optiondesk_skill_engine::Direction::Bullish
+                    ) | (
+                        optiondesk_skill_engine::DirectionalState::WatchPut,
+                        optiondesk_skill_engine::Direction::Bearish
+                    )
+                )
+        });
+        let mut facts = Vec::new();
+        if let Some(p) = plan {
+            facts.push(format!(
+                "{} reference ${:.2} · invalidation ${:.2} · expires {} UTC.",
+                d.symbol,
+                p.reference_entry_price,
+                p.structural_invalidation,
+                p.plan_expiration.format("%H:%M")
+            ));
+        }
+        if let Some(e) = d.supporting_evidence.first() {
+            facts.push(e.text.clone());
+        }
+        if let Some(e) = d.contradicting_evidence.first() {
+            facts.push(format!("Against: {}", e.text));
+        }
+        if let Some(m) = d.missing_requirements.first() {
+            facts.push(format!("Missing: {m}"));
+        }
+        if let Some(ts) = d.data_timestamp {
+            facts.push(format!("Data {} UTC", ts.format("%F %H:%M")));
+        }
         let mut seen_lifecycle: HashMap<String, String> = HashMap::new();
         for tr in &out.transitions {
             let key = format!("{}:{}", tr.signal_id, tr.to_state);
@@ -256,6 +303,7 @@ impl ResearchEngine {
             };
             self.publish(json!({
                 "type": ev_type,
+                "symbol": d.symbol, "data_state": quality.as_str(), "session": session,
                 "signal_id": tr.signal_id,
                 "from_state": tr.from_state,
                 "to_state": tr.to_state,
@@ -265,12 +313,18 @@ impl ResearchEngine {
         for plan in &out.plans {
             self.publish(json!({
                 "type": "trade_plan.created",
+                "symbol": d.symbol, "data_state": quality.as_str(), "session": session,
                 "plan_id": plan.plan_id,
                 "signal_id": plan.signal_id,
             }));
         }
         self.publish(json!({
             "type": "decision.updated",
+            "signal_id": d.selected_signal_id,
+            "symbol": d.symbol, "data_state": quality.as_str(), "session": session,
+            "live_options_ok": out.eligibility.live_options_ok,
+            "strategy": plan.map(|p| &p.strategy_id),
+            "note": facts.join(" · "),
             "directional_state": out.decision.directional_state,
             "market_regime": out.decision.market_regime,
             "selected_signal_id": out.decision.selected_signal_id,
@@ -278,6 +332,7 @@ impl ResearchEngine {
         }));
         self.publish(json!({
             "type": "risk.updated",
+            "symbol": d.symbol, "data_state": quality.as_str(), "session": session,
             "live_options_ok": out.eligibility.live_options_ok,
             "reasons": out.eligibility.reasons,
         }));

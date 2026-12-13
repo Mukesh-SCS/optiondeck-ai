@@ -36,6 +36,13 @@ data/ollama_*.json
 data/server_*.log
 apps/web/data/
 
+data/.session_token
+data/*.pid
+data/logs/
+data/forward_test/
+data/companion_memory.json
+data/workspace_prefs.json
+
 # Allow only committed test fixtures under data/
 !data/fixtures/
 !data/fixtures/**
@@ -58,3 +65,9 @@ Thumbs.db
 *.pdb
 **/mutants.out*/
 rustc-ice-*.txt
+
+_dash_revised/
+OptionDeck.patch
+OptionDeck-Dash.zip
+OptionDeck-Agent-Prompt.md
+

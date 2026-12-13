@@ -47,6 +47,9 @@ interface MarketState {
   aiSettings: AiSettings | null
   aiAnalysis: Record<string, unknown> | null
   aiBusy: boolean
+  /** Live per-role progress keyed by role; ignore events from older run_id. */
+  aiProgressRunId: string | null
+  aiRoleProgress: Record<string, { status: string; detail?: string; at?: string }>
   nav: NavId
   overlays: OverlayToggles
   showVolumePane: boolean
@@ -94,6 +97,14 @@ interface MarketState {
   setAiSettings: (s: AiSettings | null) => void
   setAiAnalysis: (a: Record<string, unknown> | null) => void
   setAiBusy: (v: boolean) => void
+  applyAiProgress: (ev: {
+    run_id: string
+    role: string
+    status: string
+    detail?: string | null
+    at?: string
+  }) => void
+  clearAiProgress: () => void
   setNav: (n: NavId) => void
   toggleOverlay: (k: keyof OverlayToggles) => void
   setOverlays: (o: OverlayToggles) => void
@@ -172,6 +183,8 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   aiSettings: null,
   aiAnalysis: null,
   aiBusy: false,
+  aiProgressRunId: null,
+  aiRoleProgress: {},
   nav: saved.startupPage,
   overlays: { ...defaultOverlays, ...saved.overlays },
   showVolumePane: saved.showVolumePane,
@@ -221,6 +234,36 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   setAiSettings: (aiSettings) => set({ aiSettings }),
   setAiAnalysis: (aiAnalysis) => set({ aiAnalysis }),
   setAiBusy: (aiBusy) => set({ aiBusy }),
+  clearAiProgress: () => set({ aiProgressRunId: null, aiRoleProgress: {} }),
+  applyAiProgress: (ev) =>
+    set((state) => {
+      // Ignore stale events from an older run once a newer run_id is active.
+      if (state.aiProgressRunId && state.aiProgressRunId !== ev.run_id) {
+        if (ev.status !== 'queued') return state
+        // A queued event for a different run starts a fresh progress board.
+        return {
+          aiProgressRunId: ev.run_id,
+          aiRoleProgress: {
+            [ev.role]: {
+              status: ev.status,
+              detail: ev.detail ?? undefined,
+              at: ev.at,
+            },
+          },
+        }
+      }
+      return {
+        aiProgressRunId: ev.run_id,
+        aiRoleProgress: {
+          ...state.aiRoleProgress,
+          [ev.role]: {
+            status: ev.status,
+            detail: ev.detail ?? undefined,
+            at: ev.at,
+          },
+        },
+      }
+    }),
   setNav: (nav) => set({ nav }),
   setStartupPage: (startupPage) => {
     set({ startupPage })

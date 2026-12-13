@@ -17,10 +17,19 @@ impl CompanionMonitor {
         }
 
         let reduced = settings.reduced_motion;
-        let data_quality = ev
-            .data_state
-            .clone()
-            .unwrap_or_else(|| "unknown".into());
+        if ev.event_type == "decision.updated"
+            && (matches!(
+                ev.data_state.as_deref(),
+                Some("HISTORICAL" | "SIMULATED" | "STALE" | "UNAVAILABLE")
+            ) || matches!(
+                ev.session.as_deref(),
+                Some("AFTER_HOURS" | "UNKNOWN" | "CLOSED" | "WEEKEND" | "HOLIDAY")
+            ) || (ev.session.as_deref() == Some("PRE_MARKET")
+                && !settings.premarket_monitoring))
+        {
+            return;
+        }
+        let data_quality = ev.data_state.clone().unwrap_or_else(|| "unknown".into());
         let live_ok = ev.live_options_ok.unwrap_or(false);
         let symbol = if ev.symbol.is_empty() {
             "SPY".into()
@@ -116,10 +125,26 @@ impl CompanionMonitor {
                 engine.emit_alert(alert);
             }
             "signal.created" | "signal.updated" => {
-                Self::apply_directional(engine, ev, &symbol, &strategy, &data_quality, live_ok, reduced);
+                Self::apply_directional(
+                    engine,
+                    ev,
+                    &symbol,
+                    &strategy,
+                    &data_quality,
+                    live_ok,
+                    reduced,
+                );
             }
             "decision.updated" => {
-                Self::apply_directional(engine, ev, &symbol, &strategy, &data_quality, live_ok, reduced);
+                Self::apply_directional(
+                    engine,
+                    ev,
+                    &symbol,
+                    &strategy,
+                    &data_quality,
+                    live_ok,
+                    reduced,
+                );
             }
             "risk.updated" => {
                 if ev.live_options_ok == Some(false) {
@@ -194,7 +219,7 @@ impl CompanionMonitor {
             (
                 MarketIntelState::WatchCall,
                 "call_research",
-                format!("{symbol} developing CALL research"),
+                format!("{symbol} · CALL watch"),
                 "Bullish research setup developing. Review evidence — not a brokerage order."
                     .into(),
                 "WATCH_CALL",
@@ -206,12 +231,12 @@ impl CompanionMonitor {
             (
                 MarketIntelState::WatchPut,
                 "put_research",
-                format!("{symbol} developing PUT research"),
+                format!("{symbol} · PUT watch"),
                 "Bearish research setup developing. Review evidence — not a brokerage order."
                     .into(),
                 "WATCH_PUT",
             )
-        } else if upper.contains("CONFIRMED") {
+        } else if upper.contains("CONFIRMED") && (upper.contains("PUT") || upper.contains("CALL")) {
             (
                 MarketIntelState::ConfirmedResearch,
                 if upper.contains("BEAR") || upper.contains("PUT") {
@@ -262,6 +287,14 @@ impl CompanionMonitor {
 
         // Never invent contract recommendations without live eligibility
         let mut body = body;
+        if matches!(
+            intel,
+            MarketIntelState::WatchCall | MarketIntelState::WatchPut
+        ) {
+            if let Some(note) = ev.note.as_ref().filter(|s| !s.is_empty()) {
+                body = note.clone();
+            }
+        }
         if !live_ok
             && matches!(
                 intel,
@@ -270,7 +303,7 @@ impl CompanionMonitor {
                     | MarketIntelState::ConfirmedResearch
             )
         {
-            body.push_str(" Contract-specific recommendations blocked — quotes/liquidity not verified.");
+            body.push_str(" Live options blocked.");
         }
 
         engine.apply_status(|s| {
@@ -443,12 +476,37 @@ impl CompanionMonitor {
             .and_then(|v| v.as_str())
             .unwrap_or("none");
 
+        let alerts = snapshot_json.get("alerts").and_then(|a| a.as_array());
+        let latest = |categories: &[&str]| {
+            let a = alerts?
+                .iter()
+                .find(|a| categories.contains(&a["category"].as_str().unwrap_or("")))?;
+            Some(format!(
+                "{} · {} · {}. {}",
+                a["trigger_timestamp"].as_str()?,
+                a["data_quality"].as_str()?,
+                a["title"].as_str()?,
+                a["body"].as_str()?
+            ))
+        };
+        if q.contains("news") || q.contains("headline") {
+            return latest(&["news"]).unwrap_or_else(|| {
+                "No qualifying headline in my recent alerts. Check Market News for feed status."
+                    .into()
+            });
+        }
         if q.contains("blocked") || q.contains("risk") {
+            if let Some(reason) = latest(&["risk"]) {
+                return format!("Latest risk alert: {reason}");
+            }
             return format!(
                 "Live trading status reflects the risk guardian. Current intel={intel}. Data quality={quality}. Dash never overrides risk blocks."
             );
         }
         if q.contains("call") || q.contains("put") || q.contains("setup") {
+            if let Some(note) = latest(&["put_research", "call_research", "invalidation", "exit"]) {
+                return format!("Current state: {intel}. Last research alert: {note}");
+            }
             return format!(
                 "Current research intel={intel}. Last signal_id={signal}. {bubble} Contract advice stays blocked unless live_options_eligible is true."
             );

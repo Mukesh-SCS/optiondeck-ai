@@ -223,3 +223,29 @@
 {"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":114988,"session":"Weekend"},"ts":"2026-12-13T04:56:28.164465800+00:00","type":"research.candle_eval"}
 {"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T04:56:28.164908500+00:00","type":"provider.status"}
 {"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T04:56:58.136386400+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":156937,"session":"Weekend"},"ts":"2026-12-13T16:35:37.475844700+00:00","type":"research.candle_eval"}
+{"payload":{"addr":"127.0.0.1:8080","bound_origin":"http://127.0.0.1:8080"},"ts":"2026-12-13T16:35:37.487739+00:00","type":"server.started"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:35:37.658928700+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:35:37.659317700+00:00","type":"provider.status"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":156937,"session":"Weekend"},"ts":"2026-12-13T16:35:37.824388100+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:35:37.825451400+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:36:07.478598+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:36:37.491134800+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":156997,"session":"Weekend"},"ts":"2026-12-13T16:36:37.495957900+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:36:37.496367800+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:37:07.482745400+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:37:37.506132600+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":157057,"session":"Weekend"},"ts":"2026-12-13T16:37:37.539462900+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:37:37.540157300+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:38:07.479444500+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:38:37.503395200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":157117,"session":"Weekend"},"ts":"2026-12-13T16:38:37.504040600+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:38:37.504871400+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:39:07.486721400+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:39:37.484111800+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":157177,"session":"Weekend"},"ts":"2026-12-13T16:39:37.540850400+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:39:37.541204300+00:00","type":"provider.status"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:40:07.493340800+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"directional":"Wait","eligibility":"BLOCKED","hits":1,"setup_bar":1797022800},"ts":"2026-12-13T16:40:37.486485200+00:00","type":"research.lifecycle_heartbeat"}
+{"payload":{"data_state":"STALE","directional":"Wait","eligibility":"BLOCKED","hits":1,"live_recommendation":false,"price":705.29,"quote_age_exchange_only":157237,"session":"Weekend"},"ts":"2026-12-13T16:40:37.591350200+00:00","type":"research.candle_eval"}
+{"payload":{"healthy":true,"message":"M5 strategy feed refreshed"},"ts":"2026-12-13T16:40:37.591743100+00:00","type":"provider.status"}

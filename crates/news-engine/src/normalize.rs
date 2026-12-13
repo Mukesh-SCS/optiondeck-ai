@@ -52,8 +52,8 @@ pub fn normalize_item(
         .as_ref()
         .map(|s| {
             let t = s.trim();
-            if t.len() > 800 {
-                format!("{}…", &t[..800])
+            if t.chars().count() > 800 {
+                format!("{}…", t.chars().take(800).collect::<String>())
             } else {
                 t.to_string()
             }

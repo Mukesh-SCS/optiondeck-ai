@@ -164,3 +164,101 @@ pub fn spawn_companion_worker(
 pub fn open_companion(data_dir: &std::path::Path) -> SharedCompanion {
     Arc::new(CompanionEngine::open(data_dir.to_path_buf()))
 }
+
+pub fn publish_news(engine: &SharedCompanion, news: &optiondesk_news_engine::NewsIngestor) {
+    use optiondesk_companion_engine::{AlertSeverity, CompanionAlert};
+    use optiondesk_news_engine::SourceReliability;
+    let settings = engine.settings().get();
+    if !settings.enabled || !settings.automatic_monitoring || !settings.news_alerts {
+        return;
+    }
+    let Ok(items) = news.store().list_news(40, 0.3) else {
+        tracing::warn!("Cannot read headlines for Dash");
+        return;
+    };
+    let now = chrono::Utc::now();
+    for item in items.into_iter().rev() {
+        let Some(ts) = item.published_at else {
+            continue;
+        };
+        if ts > now
+            || now - ts > chrono::Duration::minutes(30)
+            || !matches!(
+                item.reliability,
+                SourceReliability::Official | SourceReliability::MajorWire
+            )
+            || item.headline.trim().is_empty()
+            || item.publisher.trim().is_empty()
+        {
+            continue;
+        }
+        let mut alert = CompanionAlert::new(
+            "news",
+            format!("{} · {} UTC", item.publisher, ts.format("%H:%M")),
+            item.headline,
+            AlertSeverity::Warning,
+            "SPY",
+            "news",
+            None,
+            "HEADLINE",
+            vec![item.source_url],
+            None,
+            "Source headline",
+            false,
+            "Matched SPY relevance keywords. Market impact is unknown.".into(),
+        );
+        alert.trigger_timestamp = ts;
+        alert.dedupe_key = format!(
+            "news:{}",
+            if item.duplicate_group_id.is_empty() {
+                item.news_id
+            } else {
+                item.duplicate_group_id
+            }
+        );
+        engine.emit_alert(alert);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use optiondesk_news_engine::{
+        normalize::normalize_item, rss::RawFeedItem, NewsIngestor, NewsStore, SourceReliability,
+    };
+    #[test]
+    fn fresh_official_news_is_deduplicated_and_respects_preferences() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = open_companion(dir.path());
+        let news = NewsIngestor::new(NewsStore::open(dir.path().join("test.db")).unwrap(), vec![]);
+        let now = chrono::Utc::now();
+        for (minutes, source) in [
+            (2, SourceReliability::Official),
+            (31, SourceReliability::Official),
+            (-5, SourceReliability::Official),
+            (1, SourceReliability::Unofficial),
+        ] {
+            let raw = RawFeedItem {
+                title: format!("Federal Reserve FOMC fixture {minutes}"),
+                link: "https://example.org".into(),
+                description: None,
+                published_raw: Some((now - chrono::Duration::minutes(minutes)).to_rfc3339()),
+                guid: None,
+            };
+            let item = normalize_item("fixture", "Test publisher", source, &raw, now, &[]);
+            news.store().upsert_news(&item).unwrap();
+        }
+        let mut settings = engine.settings().get();
+        settings.news_alerts = false;
+        engine.update_settings(settings.clone()).unwrap();
+        publish_news(&engine, &news);
+        assert!(engine.list_alerts(10).is_empty());
+        settings.news_alerts = true;
+        engine.update_settings(settings).unwrap();
+        publish_news(&engine, &news);
+        publish_news(&engine, &news);
+        let alerts = engine.list_alerts(10);
+        assert_eq!(alerts.len(), 1);
+        assert!(alerts[0].body.ends_with("fixture 2"));
+    }
+}

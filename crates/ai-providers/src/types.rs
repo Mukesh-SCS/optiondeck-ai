@@ -118,6 +118,19 @@ pub struct AnalysisBundle {
     pub agents: Vec<AgentAnalysis>,
     pub decision: String,
     pub error: Option<String>,
+    #[serde(default)]
+    pub run_id: Option<String>,
+}
+
+/// Per-role analysis progress for live UI (never implies a completed generative result).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentProgressEvent {
+    pub run_id: String,
+    pub role: String,
+    /// queued | running | completed | fallback | skipped | timed_out
+    pub status: String,
+    pub detail: Option<String>,
+    pub at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -2,6 +2,7 @@
 
 pub mod companion;
 pub mod forward_log;
+pub mod paper;
 pub mod instance_lock;
 pub mod opening_range;
 pub mod research;
@@ -226,12 +227,14 @@ pub async fn serve(paths: ServerPaths) -> Result<RunningServer, String> {
     ));
     {
         let news_bg = news.clone();
+        let dash = companion.clone();
         tokio::spawn(async move {
-            let _ = news_bg.refresh_all().await;
+
             let mut tick = tokio::time::interval(std::time::Duration::from_secs(300));
             loop {
                 tick.tick().await;
                 let health = news_bg.refresh_all().await;
+                companion::publish_news(&dash, &news_bg);
                 let ok = health.iter().filter(|h| h.healthy).count();
                 info!(ok, total = health.len(), "news providers refreshed");
             }

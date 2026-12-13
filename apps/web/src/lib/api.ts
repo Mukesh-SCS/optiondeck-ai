@@ -7,7 +7,7 @@ const json = async <T>(res: Response): Promise<T> => {
 }
 
 /** Authenticated fetch; on 401 after backend restart, refresh session token once and retry. */
-const apiFetch = async (input: string, init?: RequestInit): Promise<Response> => {
+export const apiFetch = async (input: string, init?: RequestInit): Promise<Response> => {
   const first = await fetch(input, {
     ...init,
     headers: authHeaders(init?.headers),
@@ -107,19 +107,19 @@ export async function fetchHealth(): Promise<Record<string, unknown>> {
 }
 
 export async function fetchDecision(): Promise<Record<string, unknown>> {
-  return json(await apiFetch('/api/decision/current'))
+  return json(await apiFetch('/api/decision/current', { signal: AbortSignal.timeout(12000) }))
 }
 
 export async function fetchSkillsStatus(): Promise<Record<string, unknown>> {
-  return json(await apiFetch('/api/skills/status'))
+  return json(await apiFetch('/api/skills/status', { signal: AbortSignal.timeout(12000) }))
 }
 
 export async function fetchTradePlans(): Promise<Record<string, unknown>> {
-  return json(await apiFetch('/api/trade-plans'))
+  return json(await apiFetch('/api/trade-plans', { signal: AbortSignal.timeout(12000) }))
 }
 
 export async function fetchRiskStatus(): Promise<Record<string, unknown>> {
-  return json(await apiFetch('/api/risk/status'))
+  return json(await apiFetch('/api/risk/status', { signal: AbortSignal.timeout(12000) }))
 }
 
 export async function fetchScannerResults(): Promise<Record<string, unknown>> {
@@ -127,11 +127,11 @@ export async function fetchScannerResults(): Promise<Record<string, unknown>> {
 }
 
 export async function fetchMtf(): Promise<Record<string, unknown>> {
-  return json(await apiFetch('/api/market/multi-timeframe'))
+  return json(await apiFetch('/api/market/multi-timeframe', { signal: AbortSignal.timeout(12000) }))
 }
 
 export async function fetchSignalHistory(): Promise<Record<string, unknown>> {
-  return json(await apiFetch('/api/signals/history'))
+  return json(await apiFetch('/api/signals/history', { signal: AbortSignal.timeout(12000) }))
 }
 
 export async function fetchSignalById(id: string): Promise<Record<string, unknown>> {
@@ -166,7 +166,7 @@ export async function clearAiCache(): Promise<Record<string, unknown>> {
 }
 
 export async function fetchCompanionStatus(): Promise<import('../components/companion/types').CompanionSnapshot> {
-  return json(await apiFetch('/api/companion/status'))
+  return json(await apiFetch('/api/companion/status', { signal: AbortSignal.timeout(6500) }))
 }
 
 export async function fetchCompanionSettings(): Promise<
@@ -187,12 +187,16 @@ export async function saveCompanionSettings(
   )
 }
 
-export async function companionChat(message: string): Promise<Record<string, unknown>> {
+export async function companionChat(
+  message: string,
+  opts?: { explain?: boolean },
+): Promise<Record<string, unknown>> {
   return json(
     await apiFetch('/api/companion/chat', {
+      signal: AbortSignal.timeout(opts?.explain ? 45000 : 12000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, explain: !!opts?.explain }),
     }),
   )
 }

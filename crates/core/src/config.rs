@@ -51,7 +51,7 @@ impl Default for AiConfig {
             analysis_budget_seconds: 90,
             context_window: 4096,
             max_output_tokens: 2048,
-            max_concurrent_requests: 1,
+            max_concurrent_requests: 2,
             automatic_analysis: false,
             cache_ttl_seconds: 120,
             analysis_mode: "fast".into(),

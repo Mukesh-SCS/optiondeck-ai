@@ -100,7 +100,7 @@ impl CompanionEngine {
         let ok = store.acknowledge(alert_id);
         if ok {
             let mut mem = self.memory.write();
-            mem.dismissed_alert_ids.push(alert_id.to_string());
+            mem.dismissed_alert_ids.insert(0, alert_id.to_string());
             mem.dismissed_alert_ids.truncate(200);
             let _ = mem.persist(&self.data_dir.join("companion_memory.json"));
             let _ = self.tx.send(CompanionBusEvent {
@@ -176,7 +176,7 @@ impl CompanionEngine {
         });
     }
 
-    pub(crate) fn emit_alert(&self, alert: CompanionAlert) -> bool {
+    pub fn emit_alert(&self, alert: CompanionAlert) -> bool {
         let settings = self.settings.get();
         if !settings.enabled {
             return false;
@@ -184,14 +184,16 @@ impl CompanionEngine {
         if !policies::alert_allowed(&settings, &alert) {
             return false;
         }
-        let cooldown = settings.alert_cooldown_seconds;
+        let cooldown = if alert.category == "news" {
+            settings.alert_cooldown_seconds.max(1800)
+        } else { settings.alert_cooldown_seconds };
         let mut store = self.alerts.write();
         if !store.try_insert(alert.clone(), cooldown) {
             return false;
         }
         {
             let mut mem = self.memory.write();
-            mem.recent_alert_ids.push(alert.alert_id.clone());
+            mem.recent_alert_ids.insert(0, alert.alert_id.clone());
             mem.recent_alert_ids.truncate(100);
             let _ = mem.persist(&self.data_dir.join("companion_memory.json"));
         }
